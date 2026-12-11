@@ -1,19 +1,6 @@
 // The small rules behind the month, quarter and Years panels.
 import { expect, test } from "vitest";
-import { candidateSource, isLater, linkParts, mondayIndex, monthSummary, yearsCount } from "../src/features/period/model.ts";
-
-test("weeks start on Monday", () => {
-	expect(mondayIndex(new Date(2026, 11, 7))).toBe(0); // Monday
-	expect(mondayIndex(new Date(2026, 11, 1))).toBe(1); // Tuesday
-	expect(mondayIndex(new Date(2026, 11, 13))).toBe(6); // Sunday
-});
-
-test("a day is later only when it is a later date, whatever the time", () => {
-	const today = new Date(2026, 11, 11, 23, 59);
-	expect(isLater(new Date(2026, 11, 11, 0, 0), today)).toBe(false);
-	expect(isLater(new Date(2026, 11, 12, 0, 0), today)).toBe(true);
-	expect(isLater(new Date(2026, 11, 10, 23, 59), today)).toBe(false);
-});
+import { candidateSource, linkParts, monthSummary, yearsCount } from "../src/features/period/model.ts";
 
 test("the month line says so far only for the month we are in", () => {
 	expect(monthSummary(10, 2026, "current")).toBe("10 days written in 2026 so far");

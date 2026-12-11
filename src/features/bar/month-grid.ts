@@ -1,6 +1,9 @@
 // The rules of the calendar's month grid, with no DOM: which cells a month has, which one is today, which are later.
 import { dayDate, placeDays, type DayPlace } from "../../core/index.ts";
 
+/** The weekday heads of a month grid, Monday first. */
+export const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
+
 export interface GridCell {
 	place: DayPlace;
 	today: boolean;

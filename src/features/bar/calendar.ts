@@ -1,11 +1,25 @@
 // The calendar: a month grid for any month of any year. A dot marks a day whose file has text in that year, today is
 // outlined, later days are muted. A tap opens the day's file. A modal; Obsidian shows it as a sheet on a phone.
 import { Modal, setIcon } from "obsidian";
-import { dayOf, MONTH_NAMES, placeName, placePath, type Place } from "../../core/index.ts";
+import { dayOf, MONTH_NAMES, placeName, placePath, type DayPlace, type Place } from "../../core/index.ts";
 import type ForeverNotesPlugin from "../../main.ts";
-import { monthGrid, yearChips } from "./month-grid.ts";
+import { monthGrid, WEEKDAYS, yearChips } from "./month-grid.ts";
 
-const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
+/** A month's days, Monday first: a dot under a day in `written`, today outlined, later days muted. The month panel draws it too. */
+export function drawMonth(parent: HTMLElement, year: number, month: number, now: Date, written: ReadonlySet<string>, open: (place: DayPlace) => void): void {
+	const grid = parent.createDiv({ cls: "fn-cal-grid" });
+	for (const name of WEEKDAYS) grid.createSpan({ cls: "fn-cal-weekday", text: name });
+	const { blanks, cells } = monthGrid(year, month, now);
+	for (let i = 0; i < blanks; i++) grid.createSpan();
+	for (const { place, today, later } of cells) {
+		const cell = grid.createEl("button", { cls: "fn-cal-cell", text: String(place.day), attr: { "aria-label": placeName(place), "data-date": placePath(place).slice("Daily/".length, -".md".length) } });
+		cell.toggleClass("is-today", today);
+		cell.toggleClass("is-later", later);
+		cell.toggleClass("has-dot", written.has(placePath(place)));
+		cell.createSpan({ cls: "fn-cal-dot" });
+		cell.addEventListener("click", () => open(place));
+	}
+}
 
 export class CalendarModal extends Modal {
 	private year: number;
@@ -65,18 +79,7 @@ export class CalendarModal extends Modal {
 		}
 
 		const written = this.plugin.journal.daysWritten(this.year, { kind: "month", month: this.month });
-		const grid = contentEl.createDiv({ cls: "fn-cal-grid" });
-		for (const name of WEEKDAYS) grid.createSpan({ cls: "fn-cal-weekday", text: name });
-		const { blanks, cells } = monthGrid(this.year, this.month, now);
-		for (let i = 0; i < blanks; i++) grid.createSpan();
-		for (const { place, today, later } of cells) {
-			const cell = grid.createEl("button", { cls: "fn-cal-cell", text: String(place.day), attr: { "aria-label": placeName(place) } });
-			cell.toggleClass("is-today", today);
-			cell.toggleClass("is-later", later);
-			cell.toggleClass("has-dot", written.has(placePath(place)));
-			cell.createSpan({ cls: "fn-cal-dot" });
-			cell.addEventListener("click", () => this.openDay(place));
-		}
+		drawMonth(contentEl, this.year, this.month, now, written, (place) => this.openDay(place));
 
 		const foot = contentEl.createDiv({ cls: "fn-cal-foot" });
 		foot.createEl("button", { text: "Today" }).addEventListener("click", () => this.openDay(dayOf(now)));

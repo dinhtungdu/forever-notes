@@ -66,8 +66,8 @@ export default async function (obs, t) {
 				view: box(scroller),
 				panel: { ...box(panel), scrollWidth: panel.scrollWidth, clientWidth: panel.clientWidth },
 				summary: text(panel, '.fn-period-summary'),
-				heads: [...panel.querySelectorAll('.fn-period-head')].map((e) => ({ text: e.textContent, ...box(e) })),
-				cells: [...panel.querySelectorAll('.fn-period-cell')].map((e) => ({ date: e.dataset.date, written: e.classList.contains('is-written'), today: e.classList.contains('is-today'), later: e.classList.contains('is-later'), ...box(e) })),
+				heads: [...panel.querySelectorAll('.fn-cal-weekday')].map((e) => ({ text: e.textContent, ...box(e) })),
+				cells: [...panel.querySelectorAll('.fn-cal-cell')].map((e) => ({ date: e.dataset.date, written: e.classList.contains('has-dot'), today: e.classList.contains('is-today'), later: e.classList.contains('is-later'), ...box(e) })),
 				rows: [...panel.querySelectorAll('.fn-period-row')].map((e) => ({ name: text(e, '.fn-period-name'), count: text(e, '.fn-period-count'), marks: [...e.querySelectorAll('.fn-period-strip > i')].map((i) => ({ date: i.dataset.date, written: i.classList.contains('is-written') })), ...box(e) })),
 				year: [...panel.querySelectorAll('.fn-period-year > i[data-date]')].map((e) => ({ date: e.dataset.date, written: e.classList.contains('is-written'), today: e.classList.contains('is-today'), ...box(e) })),
 				label: text(panel, '.fn-period-label'),
@@ -141,7 +141,7 @@ export default async function (obs, t) {
 
 	await t.step(`${device}: tapping a day opens its file`, async () => {
 		await open("✱ December.md");
-		t.check(await click(".fn-period-cell[data-date='12-10']"), "no cell for Dec 10");
+		t.check(await click(".fn-cal-cell[data-date='12-10']"), "no cell for Dec 10");
 		await until(async () => (await activeFile()) === "Daily/12-10.md", `opened ${await activeFile()}`);
 	});
 

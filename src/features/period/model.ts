@@ -3,20 +3,6 @@ import { placeName, type Candidate } from "../../core/index.ts";
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Where a date sits in a week that starts on Monday: Monday is 0, Sunday is 6. */
-export function mondayIndex(date: Date): number {
-	return (date.getDay() + 6) % 7;
-}
-
-/** True when the date is a later day than `today`, ignoring the time of day. */
-export function isLater(date: Date, today: Date): boolean {
-	return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() > new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-}
-
-export function isSameDay(a: Date, b: Date): boolean {
-	return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
 /** A count of days: "1 day", "12 days". A quarter's rows show it as is. */
 export const dayCount = (count: number) => (count === 1 ? "1 day" : `${count} days`);
 
