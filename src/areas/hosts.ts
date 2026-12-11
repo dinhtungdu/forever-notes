@@ -1,0 +1,118 @@
+// Draws the areas that are plain page elements: the `bar` at the top of every journal note's view, and the `above` and `below`
+// blocks of reading view. (Live preview draws `above` and `below` inside the editor: see live-preview.ts.)
+//
+// - bar: the first child of the view's content, so it never scrolls. CSS turns the content into a column (`fn-has-bar`).
+// - reading view: Obsidian renders a note as sections inside `.markdown-preview-sizer`, between `.mod-header` and
+//   `.mod-footer`. `above` goes between the header and the first section, `below` between the last section and the footer,
+//   so both scroll with the note. Obsidian builds and rebuilds that list itself, so a MutationObserver puts them back.
+import { MarkdownView, type TFile } from "obsidian";
+import { noteKind } from "../core/kind.ts";
+import type ForeverNotesPlugin from "../main.ts";
+import type { Mount } from "./types.ts";
+
+interface Reading {
+	sizer: HTMLElement;
+	above: HTMLElement;
+	below: HTMLElement;
+	mounts: Mount[];
+	observer: MutationObserver;
+}
+
+interface Hosted {
+	path: string;
+	bar?: { el: HTMLElement; mount: Mount };
+	reading?: Reading;
+}
+
+export class AreaHosts {
+	private readonly hosted = new Map<MarkdownView, Hosted>();
+
+	constructor(private readonly plugin: ForeverNotesPlugin) {}
+
+	start(): void {
+		const { workspace, vault } = this.plugin.app;
+		const sync = () => this.sync();
+		this.plugin.registerEvent(workspace.on("layout-change", sync));
+		this.plugin.registerEvent(workspace.on("file-open", sync));
+		this.plugin.registerEvent(workspace.on("active-leaf-change", sync));
+		this.plugin.registerEvent(vault.on("rename", sync));
+		workspace.onLayoutReady(sync);
+		this.plugin.register(() => {
+			for (const view of [...this.hosted.keys()]) this.release(view);
+		});
+	}
+
+	/** Makes every open journal note show its areas, and every other view show none. */
+	sync(): void {
+		const open = new Set<MarkdownView>();
+		for (const leaf of this.plugin.app.workspace.getLeavesOfType("markdown")) {
+			const view = leaf.view;
+			if (!(view instanceof MarkdownView)) continue;
+			open.add(view);
+			const file = view.file;
+			if (!file || !noteKind(file.path)) this.release(view);
+			else this.ensure(view, file);
+		}
+		for (const view of [...this.hosted.keys()]) if (!open.has(view)) this.release(view);
+	}
+
+	private ensure(view: MarkdownView, file: TFile): void {
+		let hosted = this.hosted.get(view);
+		if (hosted && hosted.path !== file.path) {
+			this.release(view);
+			hosted = undefined;
+		}
+		if (!hosted) this.hosted.set(view, (hosted = { path: file.path }));
+
+		if (!hosted.bar) {
+			const el = createDiv({ cls: "fn-bar fn-area fn-area-bar" });
+			hosted.bar = { el, mount: this.plugin.areas.mount("bar", el, file) };
+		}
+		if (view.contentEl.firstElementChild !== hosted.bar.el) view.contentEl.prepend(hosted.bar.el);
+		view.contentEl.addClass("fn-has-bar");
+
+		const sizer = view.getMode() === "preview" ? view.contentEl.querySelector<HTMLElement>(".markdown-reading-view .markdown-preview-sizer") : null;
+		if (hosted.reading && hosted.reading.sizer !== sizer) this.releaseReading(hosted);
+		if (sizer && !hosted.reading) hosted.reading = this.mountReading(sizer, file);
+		if (hosted.reading) this.place(hosted.reading);
+	}
+
+	private mountReading(sizer: HTMLElement, file: TFile): Reading {
+		const above = createDiv({ cls: "fn-area fn-area-above" });
+		const below = createDiv({ cls: "fn-area fn-area-below" });
+		const mounts = [this.plugin.areas.mount("above", above, file), this.plugin.areas.mount("below", below, file)];
+		const reading: Reading = { sizer, above, below, mounts, observer: new MutationObserver(() => this.place(reading)) };
+		reading.observer.observe(sizer, { childList: true });
+		return reading;
+	}
+
+	/** Puts `above` right after the header and `below` right before the footer. Does nothing when they are already there. */
+	private place({ sizer, above, below }: Reading): void {
+		const header = sizer.querySelector(":scope > .mod-header") ?? sizer.querySelector(":scope > .markdown-preview-pusher");
+		const footer = sizer.querySelector(":scope > .mod-footer");
+		if (header && above.previousElementSibling !== header) header.after(above);
+		else if (!header && sizer.firstElementChild !== above) sizer.prepend(above);
+		if (footer && below.nextElementSibling !== footer) footer.before(below);
+		else if (!footer && sizer.lastElementChild !== below) sizer.append(below);
+	}
+
+	private releaseReading(hosted: Hosted): void {
+		const reading = hosted.reading;
+		if (!reading) return;
+		reading.observer.disconnect();
+		for (const mount of reading.mounts) mount.destroy();
+		reading.above.remove();
+		reading.below.remove();
+		hosted.reading = undefined;
+	}
+
+	private release(view: MarkdownView): void {
+		const hosted = this.hosted.get(view);
+		if (!hosted) return;
+		this.releaseReading(hosted);
+		hosted.bar?.mount.destroy();
+		hosted.bar?.el.remove();
+		view.contentEl.removeClass("fn-has-bar");
+		this.hosted.delete(view);
+	}
+}

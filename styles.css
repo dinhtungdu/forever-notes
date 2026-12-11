@@ -1,0 +1,14 @@
+/* Forever Notes. Each feature adds its rules under its own comment. */
+
+/* Areas (src/areas): the bar is pinned above the note, `above` and `below` scroll with the text. */
+.view-content.fn-has-bar { display: flex; flex-direction: column; }
+.view-content.fn-has-bar > .markdown-source-view,
+.view-content.fn-has-bar > .markdown-reading-view { flex: 1 1 0; min-height: 0; height: auto; }
+.fn-bar { flex: none; border-bottom: 1px solid var(--background-modifier-border); background: var(--background-primary); }
+.fn-bar.is-empty, .fn-area.is-empty { display: none; }
+/* In reading view the areas sit between the sections, so they take the same width as the text. */
+.markdown-preview-sizer > .fn-area { max-width: var(--file-line-width); margin-inline: auto; width: 100%; }
+.is-readable-line-width .cm-content > .fn-area { max-width: none; }
+
+/* Placeholder boxes drawn by the feature stubs. A feature replaces its stub and deletes its rule. */
+.fn-stub { margin: var(--size-4-2) 0; padding: var(--size-4-2); border: 1px dashed var(--text-faint); border-radius: var(--radius-s); color: var(--text-muted); font-size: var(--font-ui-small); }
