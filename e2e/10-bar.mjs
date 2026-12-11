@@ -52,7 +52,8 @@ export default async function (obs, t) {
 		obs.eval(`(() => {
 			const bar = ${bar()};
 			const has = (action) => !!bar.querySelector('[data-action=' + action + ']');
-			return { trail: [...bar.querySelectorAll('.fn-trail-item')].map((e) => e.textContent), previous: has('previous'), next: has('next'), calendar: has('calendar') };
+			// Only the steps on screen: a phone shows the last one alone.
+			return { trail: [...bar.querySelectorAll('.fn-trail-item')].filter((e) => e.getClientRects().length > 0).map((e) => e.textContent), text: bar.querySelector('.fn-trail').innerText.trim(), previous: has('previous'), next: has('next'), calendar: has('calendar') };
 		})()`);
 	const press = (selector) =>
 		obs.eval(`(async () => {
@@ -83,10 +84,13 @@ export default async function (obs, t) {
 			["✱ Years.md", ["✱ Home"], false],
 			["✱ Home.md", [], false],
 		];
-		for (const [path, trail, around] of cases) {
+		for (const [path, full, around] of cases) {
 			await open(path);
 			const seen = await look();
+			const trail = obs.mobile ? full.slice(-1) : full;
 			t.check(JSON.stringify(seen.trail) === JSON.stringify(trail), `${path}: trail ${JSON.stringify(seen.trail)}`);
+			// On a phone the trail reads exactly its last step, with no separator or part of another step.
+			if (obs.mobile) t.check(seen.text === (trail[0] ?? ""), `${path}: the trail reads ${JSON.stringify(seen.text)}`);
 			t.check(seen.previous === around && seen.next === around && seen.calendar, `${path}: buttons ${JSON.stringify(seen)}`);
 		}
 		await open("Daily/12-11.md");
@@ -142,7 +146,7 @@ export default async function (obs, t) {
 				return {
 					view: [Math.round(view.left), Math.round(view.right)],
 					buttons: [...bar.querySelectorAll('.fn-bar-button')].map((e) => [Math.round(rect(e).left), Math.round(rect(e).right), Math.round(rect(e).width), Math.round(rect(e).height)]),
-					items: [...bar.querySelectorAll('.fn-trail-item')].map((e) => Math.round(rect(e).height)),
+					items: [...bar.querySelectorAll('.fn-trail-item')].filter((e) => e.getClientRects().length > 0).map((e) => Math.round(rect(e).height)),
 					row: [Math.round(row.height)],
 					// On a phone: the right edge of Obsidian's left header button and the left edge of its right ones.
 					header: [bar.parentElement.querySelector('.view-header-left'), bar.parentElement.querySelector('.view-actions')].map((e) => e && Math.round(e.getBoundingClientRect()[e.matches('.view-actions') ? 'left' : 'right'])),

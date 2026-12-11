@@ -10,6 +10,8 @@
 .is-phone .view-header > .fn-bar { flex: 1 1 0; min-width: 0; display: flex; align-items: center; height: var(--view-header-height); border-radius: var(--view-header-action-radius); }
 .is-phone .view-header > .fn-bar > .fn-panel { flex: 1; min-width: 0; }
 .is-phone .view-header > .fn-bar .fn-bar-row { padding: 0 var(--size-2-2); }
+/* A phone has room for one step of the trail: the parent, such as December on a day. Never a cut-off part of another. */
+.is-phone .view-header > .fn-bar .fn-trail > :not(:last-child) { display: none; }
 /* In reading view the areas sit between the sections, so they take the same width as the text. */
 .markdown-preview-sizer > .fn-area { max-width: var(--file-line-width); margin-inline: auto; width: 100%; }
 .is-readable-line-width .cm-content > .fn-area { max-width: none; }
