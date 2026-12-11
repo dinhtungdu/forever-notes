@@ -7,6 +7,7 @@
 //   `.mod-footer`. `above` goes between the header and the first section, `below` between the last section and the footer,
 //   so both scroll with the note. Obsidian builds and rebuilds that list itself, so a MutationObserver puts them back.
 import { MarkdownView, type TFile } from "obsidian";
+import { dayOf, placePath } from "../core/index.ts";
 import { noteKind } from "../core/kind.ts";
 import type ForeverNotesPlugin from "../main.ts";
 import type { Mount } from "./types.ts";
@@ -45,6 +46,16 @@ export class AreaHosts {
 			}),
 		);
 		workspace.onLayoutReady(sync);
+		// Past midnight another note is today: draw every area again, so today's panels move off yesterday's note.
+		const today = () => placePath(dayOf(this.plugin.clock.now()));
+		let shown = today();
+		this.plugin.registerInterval(
+			window.setInterval(() => {
+				if (today() === shown) return;
+				shown = today();
+				this.plugin.areas.refresh();
+			}, 60_000),
+		);
 		this.plugin.register(() => {
 			for (const view of [...this.hosted.keys()]) this.release(view);
 		});

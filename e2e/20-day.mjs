@@ -57,6 +57,7 @@ export default async function (obs, t) {
 				day: Number(b.querySelector('.fn-day-weekday-number').textContent),
 				dot: b.querySelector('.fn-day-dot').classList.contains('is-written'),
 				shown: b.classList.contains('is-shown'),
+				today: b.classList.contains('is-today'),
 			})) : null;
 		})()`);
 	const tasks = () =>
@@ -198,6 +199,26 @@ export default async function (obs, t) {
 			await obs.eval(`(() => { app.workspace.detachLeavesOfType('markdown'); return true; })()`);
 			await setClock("2026-12-11T12:00:00");
 			await restore("Daily/12-31.md", today);
+		}
+	});
+
+	// The plugin checks the day once a minute, so this step waits up to 65 s.
+	await t.step(`${device}: past midnight, today's panels leave yesterday's note within a minute`, async () => {
+		try {
+			await setClock("2026-12-11T23:59:00");
+			await open("Daily/12-11.md");
+			const before = await until(`(${PANEL("day.tomorrow")})?.querySelector('.fn-day-label')`).then(tomorrow);
+			t.check(before?.label === "Tomorrow · Saturday 12" && (await tasks()) !== null, `before midnight: ${json(before)}`);
+			await setClock("2026-12-12T00:01:00");
+			let gone = false;
+			for (let i = 0; i < 65 && !gone; i++) gone = (await sleep(1000)) && (await tomorrow()) === null;
+			t.check(gone, "Tomorrow is still on 12-11 a minute after midnight");
+			t.check((await tasks()) === null, "the open tasks are still on 12-11 after midnight");
+			const days = await week();
+			t.check(json(days?.filter((d) => d.today).map((d) => d.day)) === "[12]", `the week strip's today: ${json(days)}`);
+		} finally {
+			await obs.eval(`(() => { app.workspace.detachLeavesOfType('markdown'); return true; })()`);
+			await setClock("2026-12-11T12:00:00");
 		}
 	});
 
