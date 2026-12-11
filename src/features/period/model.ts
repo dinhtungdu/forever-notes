@@ -1,7 +1,4 @@
 // The small rules behind the period panels, with no Obsidian imports so they run in plain Node tests.
-import { placeName, type Candidate } from "../../core/index.ts";
-
-const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** A count of days: "1 day", "12 days". A quarter's rows show it as is. */
 export const dayCount = (count: number) => (count === 1 ? "1 day" : `${count} days`);
@@ -16,25 +13,4 @@ export function monthSummary(count: number, year: number, when: "past" | "curren
 /** A Years row's count: "42 days written". */
 export function yearsCount(count: number): string {
 	return count === 0 ? "No days written" : `${dayCount(count)} written`;
-}
-
-/** The small grey line under a candidate: where it came from and why it came up, such as "Dec 11 · ✱ line". */
-export function candidateSource(candidate: Candidate, date: Date | undefined): string {
-	const { reason, source } = candidate;
-	if (reason.kind === "kept") return `Kept in ${placeName(source)}`;
-	const why = reason.kind === "important" ? "✱ line" : reason.kind === "done" ? "done to-do" : `links ${reason.title}`;
-	return date ? `${SHORT_MONTHS[date.getMonth()]} ${date.getDate()} · ${why}` : why;
-}
-
-/** A line cut into plain text and `[[links]]`. A link shows its alias, else its target. */
-export function linkParts(text: string): { text: string; link: boolean }[] {
-	const parts: { text: string; link: boolean }[] = [];
-	let from = 0;
-	for (const match of text.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g)) {
-		if (match.index > from) parts.push({ text: text.slice(from, match.index), link: false });
-		parts.push({ text: match[2] || match[1]!, link: true });
-		from = match.index + match[0].length;
-	}
-	if (from < text.length) parts.push({ text: text.slice(from), link: false });
-	return parts;
 }

@@ -1,6 +1,6 @@
 // The small rules behind the month, quarter and Years panels.
 import { expect, test } from "vitest";
-import { candidateSource, linkParts, monthSummary, yearsCount } from "../src/features/period/model.ts";
+import { monthSummary, yearsCount } from "../src/features/period/model.ts";
 
 test("the month line says so far only for the month we are in", () => {
 	expect(monthSummary(10, 2026, "current")).toBe("10 days written in 2026 so far");
@@ -9,26 +9,4 @@ test("the month line says so far only for the month we are in", () => {
 	expect(monthSummary(0, 2026, "past")).toBe("No days written");
 	expect(monthSummary(0, 2026, "future")).toBe("Nothing written yet");
 	expect(yearsCount(78)).toBe("78 days written");
-});
-
-test("a candidate names its day and why it came up, or the note that kept it", () => {
-	const day = { kind: "day", month: 12, day: 11 } as const;
-	const dec11 = new Date(2026, 11, 11);
-	expect(candidateSource({ text: "x", reason: { kind: "important" }, source: day }, dec11)).toBe("Dec 11 · ✱ line");
-	expect(candidateSource({ text: "x", reason: { kind: "done" }, source: day }, dec11)).toBe("Dec 11 · done to-do");
-	expect(candidateSource({ text: "x", reason: { kind: "linked", title: "✱ Health" }, source: day }, dec11)).toBe("Dec 11 · links ✱ Health");
-	expect(candidateSource({ text: "x", reason: { kind: "kept" }, source: { kind: "month", month: 10 } }, undefined)).toBe("Kept in ✱ October");
-});
-
-test("links in a line show their alias, else their target", () => {
-	expect(linkParts("Painted the hallway [[✱ House]] today")).toEqual([
-		{ text: "Painted the hallway ", link: false },
-		{ text: "✱ House", link: true },
-		{ text: " today", link: false },
-	]);
-	expect(linkParts("See [[Notes#Part|my notes]]")).toEqual([
-		{ text: "See ", link: false },
-		{ text: "my notes", link: true },
-	]);
-	expect(linkParts("plain")).toEqual([{ text: "plain", link: false }]);
 });

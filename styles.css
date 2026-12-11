@@ -49,8 +49,7 @@
 .fn-period button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
 .fn-period-section { padding: var(--size-4-2) 0; }
 .fn-period-section + .fn-period-section { border-top: 1px solid var(--background-modifier-border); }
-.fn-period-summary, .fn-period-label, .fn-period-note { margin: 0 0 var(--size-4-2); font-size: var(--font-ui-small); color: var(--text-muted); }
-.fn-period-note { margin: 0; }
+.fn-period-summary { margin: 0 0 var(--size-4-2); font-size: var(--font-ui-small); color: var(--text-muted); }
 
 /* A quarter's months and the years' quarters, one row each. */
 .fn-period .fn-period-row { display: flex; align-items: center; gap: var(--size-4-2); width: 100%; min-height: 36px; border-radius: var(--radius-s); }
@@ -71,16 +70,6 @@
 .fn-period-year > i { aspect-ratio: 1; border-radius: 50%; }
 .fn-period .fn-period-year > i.is-written { background: var(--text-muted); }
 .fn-period-year > i:not([data-date]) { background: transparent; }
-
-/* Lines that came up from below, each with a Keep button. */
-.fn-period-line { display: flex; align-items: flex-start; gap: var(--size-4-2); padding: var(--size-2-2) 0; }
-.fn-period-mark { flex: none; width: 22px; text-align: center; color: var(--text-muted); }
-.fn-period-text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
-.fn-period-link { color: var(--link-color); }
-.fn-period-when { font-size: var(--font-ui-smaller); color: var(--text-muted); }
-.fn-period .fn-period-keep { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 56px; min-height: 32px; padding: 0 var(--size-4-3); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); font-size: var(--font-ui-small); }
-.fn-period .fn-period-keep:hover { background: var(--background-modifier-hover); }
-.fn-period .fn-period-keep:disabled { opacity: 0.5; cursor: default; }
 
 /* day */
 /* The bar and the week strip name the day, so the `12-11` file title is hidden. */

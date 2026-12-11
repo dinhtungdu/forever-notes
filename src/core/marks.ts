@@ -33,11 +33,6 @@ export function parseMarkedLine(line: string): MarkedLine {
 	return { indent, mark, text };
 }
 
-/** True for a checked-off to-do, `- [x]`. */
-export function isDone(line: string): boolean {
-	return /^[ \t]*[-*+][ \t]+\[[xX]\]/.test(line);
-}
-
 /** A change to editor text, in UTF-16 offsets as CodeMirror uses: replace `from`..`to` with `insert`. */
 export interface TextEdit {
 	readonly from: number;

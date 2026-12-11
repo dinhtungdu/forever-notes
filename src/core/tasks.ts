@@ -1,19 +1,6 @@
 // To-dos and blocks in day files. A port of the line, block and open task rules in Markup's `ForeverNotes.swift`.
-import { isDone, parseMarkedLine } from "./marks.ts";
-import { replacingYear, yearSection, yearSections } from "./sections.ts";
+import { replacingYear, yearSection } from "./sections.ts";
 import { trimSpaces } from "./text.ts";
-
-/**
- * A line of a day file that other pages show: an open to-do with the lines nested under it, a checked-off to-do,
- * a ✱ line, or a line with a `[[link]]`.
- */
-export interface JournalLine {
-	readonly year: number;
-	/** Where the line sits among its year section's lines. */
-	readonly line: number;
-	/** The line, then for an open to-do the lines nested under it. */
-	readonly lines: readonly [string, ...string[]];
-}
 
 /** An unchecked to-do in one day's entry, with the lines nested under it, which travel with it. */
 export interface OpenTask {
@@ -66,18 +53,6 @@ function slice(lines: readonly string[], from: number, to: number): [string, ...
 /** The to-do's text without its marker. */
 export function taskText(task: OpenTask): string {
 	return task.lines[0].replace(/^\s*[-*+] \[ \] ?/, "");
-}
-
-/** The lines of a day file's sections worth showing elsewhere, in order. */
-export function journalLines(content: string): JournalLine[] {
-	return yearSections(content, "days").flatMap((section) => {
-		const lines = section.body.split("\n");
-		return lines.flatMap((line, index): JournalLine[] => {
-			if (isOpenTask(line)) return [{ year: section.year, line: index, lines: slice(lines, index, blockEnd(lines, index)) }];
-			const keep = line.includes("[[") || isDone(line) || (line.includes("✱") && parseMarkedLine(line).mark === "important");
-			return keep ? [{ year: section.year, line: index, lines: [line] }] : [];
-		});
-	});
 }
 
 /**

@@ -1,6 +1,6 @@
 // Ports of the year section cases in Markup's ForeverNotesTests.swift, plus today's heading.
 import { expect, test } from "vitest";
-import { addingYear, missingDayHeading, replacingYear, yearHeading, yearSections } from "../src/core/sections.ts";
+import { missingDayHeading, replacingYear, yearHeading, yearSections } from "../src/core/sections.ts";
 
 const note = `---
 created: 2025-11-03
@@ -67,26 +67,6 @@ test("month, quarter and Years notes hold one section per year", () => {
 	expect(yearSections(quarter, "days")).toHaveLength(0); // a day's weekday headings are not a scale note's
 	expect(replacingYear(quarter, 2025, "Done", "years")).toBe("---\ncreated: 2026-06-06\n---\n# 2025\n\nDone\n\n# Archive\nNot a year.");
 	expect(yearSections("## 2026\nOld style", "years")).toHaveLength(0);
-});
-
-test("a new year goes above older years and below newer ones", () => {
-	const added = addingYear(quarter, { year: 2026, body: "#### Goals\nRest", headings: "years" });
-	expect(yearSections(added, "years").map((s) => s.year)).toEqual([2026, 2025]);
-	expect(added).toContain("---\n\n# 2026\n\n#### Goals\nRest\n\n# 2025\n#### Goals");
-
-	expect(addingYear("[[04-01|01]]\n\n# 2027\n- [ ] Dentist", { year: 2026, body: "Spring", headings: "years" })).toBe(
-		"[[04-01|01]]\n\n# 2027\n- [ ] Dentist\n\n# 2026\n\nSpring\n",
-	);
-	// The oldest year goes after the last year, before the next level 1 heading.
-	expect(addingYear(quarter, { year: 2024, body: "Old", headings: "years" }).endsWith("Still 2025.\n\n# 2024\n\nOld\n\n# Archive\nNot a year.")).toBe(true);
-	expect(addingYear("Intro\n\n", { year: 2026, body: "First", headings: "years" })).toBe("Intro\n\n# 2026\n\nFirst\n");
-});
-
-test("a year between two others goes between them", () => {
-	const day = "# Friday 2026\n\n- now\n\n# Wednesday 2024\n\n- old\n";
-	expect(addingYear(day, { year: 2025, title: "Thursday 2025", body: "- mid", headings: "days" })).toBe(
-		"# Friday 2026\n\n- now\n\n# Thursday 2025\n\n- mid\n\n# Wednesday 2024\n\n- old\n",
-	);
 });
 
 test("a day's heading is in English and names its weekday", () => {

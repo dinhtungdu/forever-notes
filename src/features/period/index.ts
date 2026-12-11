@@ -1,13 +1,12 @@
-// Month, quarter and Years panels, with Keep. Owned by the period thread.
-// One panel in the `above` area. A month shows its days and what came up from them, a quarter its months and what the
-// months kept, Years its quarters and every day of the year. Keep copies a line into this year's section.
-import { dayDate, MONTH_NAMES, placeChildren, placeDays, placeName, placePath, type Candidate, type Place } from "../../core/index.ts";
+// Month, quarter and Years panels. Owned by the period thread.
+// One panel in the `above` area. A month shows its days, a quarter its months, Years its quarters and every day of the year.
+import { MONTH_NAMES, placeChildren, placeDays, placeName, placePath, type Place } from "../../core/index.ts";
 import type ForeverNotesPlugin from "../../main.ts";
 import { drawMonth } from "../bar/calendar.ts";
 import { monthGrid, type GridCell } from "../bar/month-grid.ts";
 import { live } from "../live.ts";
 import type { Feature } from "../types.ts";
-import { candidateSource, linkParts, monthSummary, dayCount, yearsCount } from "./model.ts";
+import { monthSummary, dayCount, yearsCount } from "./model.ts";
 
 export const feature: Feature = {
 	id: "period",
@@ -19,21 +18,16 @@ export const feature: Feature = {
 			render(el, note, component) {
 				const place = plugin.journal.placeOf(note.file);
 				if (!place) return;
-				const load = async () => {
+				const load = () => {
 					const now = plugin.clock.now();
 					const year = now.getFullYear();
-					const all = await plugin.journal.reviewCandidates(place, year);
-					const kept = await plugin.journal.isKept(place, year, all.map((candidate) => candidate.text));
 					return {
 						// The day without the time, so the page is not drawn again only because the clock moved.
 						today: new Date(year, now.getMonth(), now.getDate()),
 						written: [...plugin.journal.daysWritten(year, place)],
-						// A line held by two days is offered once, from the first. Keep takes it off both, since it matches by text.
-						open: all.filter((candidate, i) => !kept[i] && all.findIndex((other) => other.text === candidate.text) === i),
-						allKept: all.length > 0 && kept.every(Boolean),
 					};
 				};
-				const update = live(plugin, component, load, ({ today, written: paths, open, allKept }) => {
+				live(plugin, component, load, ({ today, written: paths }) => {
 					el.empty();
 					const year = today.getFullYear();
 					const written = new Set(paths);
@@ -41,7 +35,6 @@ export const feature: Feature = {
 					if (place.kind === "month") month(plugin, page, place.month, year, today, written);
 					else if (place.kind === "quarter") quarter(plugin, page, place, year, today, written);
 					else years(plugin, page, year, today, written);
-					review(plugin, page, place, year, open, allKept, () => update(true));
 				});
 			},
 		});
@@ -95,26 +88,4 @@ function dayMark(parent: HTMLElement, { place, today, later }: GridCell, written
 	mark.toggleClass("is-written", written.has(placePath(place)));
 	mark.toggleClass("is-today", today);
 	mark.toggleClass("is-later", later);
-}
-
-/** The lines that came up from below, each with a Keep button. Nothing is drawn when there are none, or when none ever came up. */
-function review(plugin: ForeverNotesPlugin, page: HTMLElement, place: Place, year: number, open: Candidate[], allKept: boolean, redraw: () => Promise<void>): void {
-	if (open.length === 0 && !allKept) return;
-	const section = page.createDiv({ cls: "fn-period-section fn-period-review" });
-	section.createEl("p", { cls: "fn-period-label", text: place.kind === "month" ? "From your days" : place.kind === "quarter" ? "Kept by your months" : "Kept by your quarters" });
-	if (open.length === 0) section.createEl("p", { cls: "fn-period-note", text: "Everything here is kept." });
-	for (const candidate of open) {
-		const line = section.createDiv({ cls: "fn-period-line" });
-		line.createSpan({ cls: "fn-period-mark", text: candidate.reason.kind === "important" ? "✱" : candidate.reason.kind === "done" ? "✓" : "•" });
-		const body = line.createSpan({ cls: "fn-period-text" });
-		for (const part of linkParts(candidate.text)) body.createSpan({ cls: part.link ? "fn-period-link" : undefined, text: part.text });
-		const date = candidate.source.kind === "day" ? dayDate(candidate.source, year) : undefined;
-		body.createDiv({ cls: "fn-period-when", text: candidateSource(candidate, date) });
-		const keep = line.createEl("button", { cls: "fn-period-keep", text: "Keep", attr: { "aria-label": `Keep: ${candidate.text}` } });
-		keep.onclick = async () => {
-			keep.disabled = true;
-			await plugin.journal.keep(place, year, candidate.text);
-			await redraw();
-		};
-	}
 }

@@ -1,11 +1,10 @@
-// The month, quarter and Years panels on Friday 2026-12-11: what the grid, rows and lists show, that Keep writes the
-// right line in the right note, and that the Years grid fits a phone. Notes this scenario writes are put back.
+// The month, quarter and Years panels on Friday 2026-12-11: what the grid and rows show, that a tap opens the right
+// note, and that the Years grid fits a phone.
 // Screenshots (`period-<month|quarter|years|month-reading>-<desktop|mobile>.png`) go to the shots folder.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repo } from "../scripts/lib/obsidian.mjs";
 
-const J = "app.plugins.getPlugin('forever-notes').journal";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** The days of 2026 with real text under their `# <Weekday> 2026` heading, read straight from the fixture files. */
@@ -27,9 +26,6 @@ export default async function (obs, t) {
 	const device = obs.mobile ? "mobile" : "desktop";
 	const written = written2026();
 	const writtenIn = (months) => written.filter((day) => months.includes(Number(day.slice(0, 2))));
-
-	const read = (path) => obs.eval(`app.vault.read(app.vault.getFileByPath(${JSON.stringify(path)}))`);
-	const restore = (path, content) => obs.eval(`app.vault.process(app.vault.getFileByPath(${JSON.stringify(path)}), () => ${JSON.stringify(content)})`);
 
 	await obs.eval(`(async () => {
 		for (let i = 0; i < 100 && !app.vault.getMarkdownFiles().every((f) => app.metadataCache.getFileCache(f)); i++) await new Promise((r) => setTimeout(r, 100));
@@ -70,17 +66,14 @@ export default async function (obs, t) {
 				cells: [...panel.querySelectorAll('.fn-cal-cell')].map((e) => ({ date: e.dataset.date, written: e.classList.contains('has-dot'), today: e.classList.contains('is-today'), later: e.classList.contains('is-later'), ...box(e) })),
 				rows: [...panel.querySelectorAll('.fn-period-row')].map((e) => ({ name: text(e, '.fn-period-name'), count: text(e, '.fn-period-count'), marks: [...e.querySelectorAll('.fn-period-strip > i')].map((i) => ({ date: i.dataset.date, written: i.classList.contains('is-written') })), ...box(e) })),
 				year: [...panel.querySelectorAll('.fn-period-year > i[data-date]')].map((e) => ({ date: e.dataset.date, written: e.classList.contains('is-written'), today: e.classList.contains('is-today'), ...box(e) })),
-				label: text(panel, '.fn-period-label'),
-				lines: [...panel.querySelectorAll('.fn-period-line')].map((e) => ({ text: text(e, '.fn-period-text').replace(text(e, '.fn-period-when'), '').trim(), when: text(e, '.fn-period-when'), keep: box(e.querySelector('.fn-period-keep')) })),
-				note: text(panel, '.fn-period-note'),
 			};
 		})()`);
 
-	/** Waits until the panel is drawn and its list has loaded (the list is read from the vault, so it arrives a moment later). */
+	/** Waits until the panel is drawn. */
 	async function ready() {
 		for (let i = 0; i < 60; i++) {
 			const seen = await look();
-			if (seen && (seen.lines.length > 0 || seen.note || i > 20)) return seen;
+			if (seen) return seen;
 			await sleep(150);
 		}
 		throw new Error("the period panel did not appear");
@@ -94,15 +87,6 @@ export default async function (obs, t) {
 			const el = ${text === undefined ? "els[0]" : `els.find((e) => e.textContent.includes(${JSON.stringify(text)}))`};
 			if (!el) return false;
 			el.click();
-			return true;
-		})()`);
-	const keepLine = (text) =>
-		obs.eval(`(() => {
-			const view = app.workspace.getLeavesOfType('markdown')[0].view;
-			const panel = [...view.contentEl.querySelectorAll('.fn-period')].find((e) => e.getBoundingClientRect().width > 0);
-			const line = [...panel.querySelectorAll('.fn-period-line')].find((e) => e.querySelector('.fn-period-text').firstChild.textContent.trim() === ${JSON.stringify(text)});
-			if (!line) return false;
-			line.querySelector('.fn-period-keep').click();
 			return true;
 		})()`);
 	const activeFile = () => obs.eval(`app.workspace.getActiveFile()?.path`);
@@ -145,54 +129,6 @@ export default async function (obs, t) {
 		await until(async () => (await activeFile()) === "Daily/12-10.md", `opened ${await activeFile()}`);
 	});
 
-	await t.step(`${device}: December lists the lines worth keeping, with their day and reason`, async () => {
-		await open("✱ December.md");
-		const seen = await ready();
-		const visible = (text) => text.replace(/\[\[([^\]|#]+)[^\]]*\]\]/g, "$1");
-		const candidates = await obs.eval(`(async () => {
-			const list = await ${J}.reviewCandidates({ kind: 'month', month: 12 }, 2026);
-			const kept = await ${J}.isKept({ kind: 'month', month: 12 }, 2026, list.map((c) => c.text));
-			return [...new Set(list.filter((_, i) => !kept[i]).map((c) => c.text))];
-		})()`).then((list) => list.map(visible));
-		const shown = seen.lines.map((line) => line.text);
-		t.check(JSON.stringify(shown) === JSON.stringify(candidates), `shown ${shown.length}, reviewCandidates ${candidates.length}:\n${shown.join("\n")}\n---\n${candidates.join("\n")}`);
-		t.check(seen.label === "From your days", `label: ${seen.label}`);
-		// Dec 2 and Dec 6 both hold this done to-do. It is offered once, from Dec 2.
-		const twice = seen.lines.filter((line) => line.text === "Renew the bike insurance");
-		t.check(twice.length === 1 && twice[0].when === "Dec 2 · done to-do", `a line two days hold: ${JSON.stringify(twice)}`);
-		const byText = (text) => seen.lines.find((line) => line.text === text);
-		t.check(byText("Shipped the first Forever Notes build to my phone")?.when === "Dec 11 · ✱ line", `✱ line: ${byText("Shipped the first Forever Notes build to my phone")?.when}`);
-		t.check(byText("Back up the photos")?.when === "Dec 11 · done to-do", `done: ${byText("Back up the photos")?.when}`);
-		t.check(seen.lines.some((line) => line.when === "Dec 11 · links ✱ Health"), "a line linking the Health hub");
-		t.check(seen.lines.every((line) => tapSize(line.keep)), "Keep is at least 32 px to tap");
-		t.check(seen.lines.every((line) => line.keep.right <= seen.view.right), "Keep fits inside the view");
-	});
-
-	await t.step(`${device}: Keep writes the line under Top three: and removes it from the list`, async () => {
-		const path = "✱ December.md";
-		const before = await read(path);
-		try {
-			await open(path);
-			const text = "Learned how to make bread";
-			t.check((await ready()).lines.some((line) => line.text === text), "the line is offered");
-			t.check(await keepLine(text), "no Keep button for it");
-			await until(async () => !(await look())?.lines.some((line) => line.text === text), "the line is still in the list");
-			const after = await read(path);
-			t.check(after.startsWith("# 2026\n\nTop three:\n- Shipped the Forever Notes build\n- Learned how to make bread\n"), `December.md starts:\n${after.slice(0, 160)}`);
-			const [a, b] = [before.split("\n"), after.split("\n")];
-			t.check(b.length === a.length + 1 && JSON.stringify(b.toSpliced(4, 1)) === JSON.stringify(a), "only one line was added");
-		} finally {
-			await restore(path, before);
-		}
-	});
-
-	await t.step(`${device}: a line the note already holds is not offered`, async () => {
-		await open("✱ December.md");
-		const seen = await ready();
-		t.check(!seen.lines.some((line) => line.text === "Shipped the Forever Notes build"), "already kept");
-		t.check(seen.lines.some((line) => line.text === "Learned how to make bread"), "the line Keep wrote is offered again once the file is put back");
-	});
-
 	await t.step(`${device}: Q4 shows a row per month with its days, and a tap opens the month`, async () => {
 		await open("✱ Q4.md");
 		const seen = await ready();
@@ -209,28 +145,6 @@ export default async function (obs, t) {
 		await obs.screenshot(`period-quarter-${device}`);
 		t.check(await click(".fn-period-row", "October"), "no October row");
 		await until(async () => (await activeFile()) === "✱ October.md", `opened ${await activeFile()}`);
-	});
-
-	await t.step(`${device}: Q4 lists what the months kept, and Keep writes under #### Review`, async () => {
-		const path = "✱ Q4.md";
-		const before = await read(path);
-		try {
-			await open(path);
-			const seen = await ready();
-			t.check(seen.label === "Kept by your months", `label: ${seen.label}`);
-			const shown = seen.lines.map((line) => line.text);
-			const kept = ["Moved into the new flat", "Cabin weekend in the fog", "Learned how to make bread", "Savings review done", "Hosted the neighbors", "Ten weeks of stretching", "Shipped the Forever Notes build"];
-			t.check(JSON.stringify(shown) === JSON.stringify(kept), `shown:\n${shown.join("\n")}`);
-			t.check(seen.lines[3].when === "Kept in ✱ November", `source: ${seen.lines[3].when}`);
-			t.check(await keepLine("Savings review done"), "no Keep button");
-			await until(async () => !(await look())?.lines.some((line) => line.text === "Savings review done"), "the line is still in the list");
-			const after = await read(path);
-			const at = (text) => text.slice(0, text.indexOf("# 2025"));
-			t.check(at(after).includes("#### Review\n- Savings review done"), `Q4.md 2026 section:\n${at(after)}`);
-			t.check(after.slice(after.indexOf("# 2025")) === before.slice(before.indexOf("# 2025")), "the 2025 section did not change");
-		} finally {
-			await restore(path, before);
-		}
 	});
 
 	await t.step(`${device}: Years has a row per quarter and a cell for every day of 2026, inside the view`, async () => {
@@ -258,29 +172,10 @@ export default async function (obs, t) {
 		await until(async () => (await activeFile()) === "✱ Q2.md", `opened ${await activeFile()}`);
 	});
 
-	await t.step(`${device}: Years lists what the quarters kept, and Keep writes it into 2026`, async () => {
-		const path = "✱ Years.md";
-		const before = await read(path);
-		try {
-			await open(path);
-			const seen = await ready();
-			t.check(seen.label === "Kept by your quarters", `label: ${seen.label}`);
-			t.check(seen.lines.some((line) => line.text === "Ran a 5k without stopping" && line.when === "Kept in ✱ Q1"), `lines: ${seen.lines.map((l) => l.text)}`);
-			t.check(await keepLine("Ran a 5k without stopping"), "no Keep button");
-			await until(async () => !(await look())?.lines.some((line) => line.text === "Ran a 5k without stopping"), "the line is still in the list");
-			const after = await read(path);
-			const section = after.slice(0, after.indexOf("# 2025"));
-			t.check(section.includes("- Ran a 5k without stopping"), `Years.md 2026 section:\n${section}`);
-			t.check(after.slice(after.indexOf("# 2025")) === before.slice(before.indexOf("# 2025")), "the 2025 section did not change");
-		} finally {
-			await restore(path, before);
-		}
-	});
-
 	await t.step(`${device}: the month panel is drawn in reading view too`, async () => {
 		await open("✱ December.md", "preview");
 		const seen = await ready();
-		t.check(seen.cells.length === 31 && seen.lines.length > 0, `cells ${seen.cells.length}, lines ${seen.lines.length}`);
+		t.check(seen.cells.length === 31, `cells ${seen.cells.length}`);
 		await obs.screenshot(`period-month-reading-${device}`);
 	});
 }

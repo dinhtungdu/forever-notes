@@ -1,28 +1,18 @@
 // The vault adapter: the journal rules of `src/core/` applied to the notes in the vault. Features reach it as
 // `plugin.journal`. Reads use Obsidian's metadata cache or `cachedRead`; every write is one `vault.process`
 // read-modify-write, so open editors update and a sync from another app cannot be lost in between.
-import { getAllTags, TFile, type App, type CachedMetadata, type EventRef } from "obsidian";
+import { TFile, type App, type CachedMetadata, type EventRef } from "obsidian";
 import type { Clock } from "../clock.ts";
 import {
-	candidatesFromDays,
-	candidatesFromKept,
 	checkingTask,
 	dayOf,
-	DAYS_IN_MONTH,
-	isActiveProject,
-	isHub,
-	isKept,
-	isProject,
-	keeping,
 	openTasks,
-	placeChildren,
 	placeFromPath,
 	placePath,
 	writtenDayPaths,
 	yearRanges,
 	yearSection,
 	yearsWrittenFromOutline,
-	type Candidate,
 	type DayFile,
 	type DayPlace,
 	type OpenTask,
@@ -56,16 +46,7 @@ export interface JournalVault {
 	/** A day's section for one year, such as tomorrow's, or undefined when the file or the section is missing. */
 	daySection(day: DayPlace, year: number): Promise<YearSection | undefined>;
 	/**
-	 * What a month, quarter or Years can keep in `year`: a month's ✱ lines, done to-dos and lines linking a hub or an
-	 * active project; a quarter's months' or the years' quarters' kept lines. Empty for other places.
-	 */
-	reviewCandidates(place: Place, year: number): Promise<Candidate[]>;
-	/** Keeps `text` in the place's `year` section, under `Top three:` or `#### Review`. False when it was already kept. */
-	keep(place: Place, year: number, text: string): Promise<boolean>;
-	/** For each line, true when the place's `year` section already holds it. Reads the note once. */
-	isKept(place: Place, year: number, texts: readonly string[]): Promise<boolean[]>;
-	/**
-	 * Calls `listener` when a journal note, a hub or a project changes, is deleted or is renamed, and once the metadata
+	 * Calls `listener` when a journal note changes, is deleted or is renamed, and once the metadata
 	 * cache has first resolved. Returns a function that stops it: hand it to `component.register`.
 	 */
 	onChange(listener: () => void): () => void;
@@ -74,20 +55,11 @@ export interface JournalVault {
 export function createJournalVault(app: App, clock: Clock): JournalVault {
 	const { vault, metadataCache, workspace } = app;
 	const fileOf = (place: Place) => vault.getFileByPath(placePath(place));
-	const tagsOf = (cache: CachedMetadata | null) => (cache ? (getAllTags(cache) ?? []) : []);
 
 	function yearsWritten(path: string): number[] {
 		const file = vault.getFileByPath(path);
 		const cache = file && metadataCache.getFileCache(file);
 		return cache ? yearsWrittenFromOutline(outline(cache)) : [];
-	}
-
-	/** The title of the hub or active project that `link`, written in `from`, names. */
-	function linkedTitle(link: string, from: string): string | undefined {
-		const target = metadataCache.getFirstLinkpathDest(link, from);
-		if (!target) return undefined;
-		const tags = tagsOf(metadataCache.getFileCache(target));
-		return isHub(target.path, tags) || isActiveProject(tags) ? target.basename : undefined;
 	}
 
 	async function read(place: Place): Promise<{ place: Place; content: string } | undefined> {
@@ -118,20 +90,16 @@ export function createJournalVault(app: App, clock: Clock): JournalVault {
 	const listeners = new Set<() => void>();
 	let refs: { off(): void }[] = [];
 	const emit = () => listeners.forEach((listener) => listener());
-	const matters = (path: string, cache: CachedMetadata | null) => {
-		if (placeFromPath(path)) return true;
-		const tags = tagsOf(cache);
-		return isHub(path, tags) || isProject(tags);
-	};
+	const matters = (path: string) => placeFromPath(path) !== undefined;
 	function listen() {
 		let resolved = false;
 		const on = (ref: EventRef, owner: { offref(ref: EventRef): void }) => ({ off: () => owner.offref(ref) });
 		refs = [
-			on(metadataCache.on("changed", (file, _data, cache) => matters(file.path, cache) && emit()), metadataCache),
-			on(metadataCache.on("deleted", (file, cache) => matters(file.path, cache) && emit()), metadataCache),
+			on(metadataCache.on("changed", (file) => matters(file.path) && emit()), metadataCache),
+			on(metadataCache.on("deleted", (file) => matters(file.path) && emit()), metadataCache),
 			on(
 				vault.on("rename", (file, oldPath) => {
-					if (file instanceof TFile && (matters(file.path, metadataCache.getFileCache(file)) || placeFromPath(oldPath))) emit();
+					if (file instanceof TFile && (matters(file.path) || matters(oldPath))) emit();
 				}),
 				vault,
 			),
@@ -181,35 +149,6 @@ export function createJournalVault(app: App, clock: Clock): JournalVault {
 		async daySection(day, year) {
 			const note = await read(day);
 			return note && yearSection(note.content, year, "days");
-		},
-
-		async reviewCandidates(place, year) {
-			if (place.kind === "month") {
-				const days: { place: DayPlace; content: string }[] = [];
-				for (let day = 1; day <= (DAYS_IN_MONTH[place.month - 1] ?? 0); day++) {
-					const note = await read({ kind: "day", month: place.month, day });
-					if (note) days.push({ place: { kind: "day", month: place.month, day }, content: note.content });
-				}
-				return candidatesFromDays(days, year, linkedTitle);
-			}
-			if (place.kind === "quarter" || place.kind === "years") {
-				const notes = await Promise.all((placeChildren(place) ?? []).map(read));
-				return candidatesFromKept(
-					notes.filter((note) => note !== undefined),
-					year,
-				);
-			}
-			return [];
-		},
-
-		async keep(place, year, text) {
-			const file = await ensureFile(place);
-			return process(file, (content) => (isKept(content, text, year) ? undefined : keeping(content, text, place, year)));
-		},
-
-		async isKept(place, year, texts) {
-			const note = await read(place);
-			return texts.map((text) => note !== undefined && isKept(note.content, text, year));
 		},
 
 		onChange(listener) {

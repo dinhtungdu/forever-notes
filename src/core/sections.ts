@@ -103,26 +103,6 @@ function newYearLine(lines: readonly string[], year: number, headings: YearHeadi
 	return years.find((found) => found.year < year)?.index ?? (last ? sectionEnd(lines, last.index, headings) : lines.length);
 }
 
-/**
- * The file with a new year section above the older years, so the newest stays on top, or after the newer ones when
- * none is older. `title` is the heading without `# `, such as `Friday 2026` for a day; it defaults to the year.
- * Markup's behavior, kept as is: inserting at the very top leaves a blank first line, and an empty body leaves
- * three blank lines under the heading.
- */
-export function addingYear(content: string, add: { year: number; title?: string; body: string; headings: YearHeadings }): string {
-	const lines = content.split("\n");
-	const section = [`# ${add.title ?? String(add.year)}`, "", ...trimAll(add.body).split("\n")];
-	const at = newYearLine(lines, add.year, add.headings);
-	if (at >= lines.length) {
-		while (lines.length && trimSpaces(lines.at(-1)!) === "") lines.pop();
-		return [...lines, "", ...section, ""].join("\n");
-	}
-	let start = at;
-	while (start > 0 && trimSpaces(lines[start - 1]!) === "") start--;
-	lines.splice(start, at - start, "", ...section, "");
-	return lines.join("\n");
-}
-
 /** A day's year heading without the `#`, always in English because it is the file format: `Friday 2026`. Local time. */
 export function yearHeading(date: Date): string {
 	return `${WEEKDAYS[date.getDay()]} ${String(date.getFullYear()).padStart(4, "0")}`;

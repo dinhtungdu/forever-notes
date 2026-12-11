@@ -1,5 +1,5 @@
 // The journal adapter, `plugin.journal`, against the fixture vault on Friday 2026-12-11: days written, open tasks,
-// ticking a task, review and Keep. Every note this scenario writes is put back at the end of its step.
+// ticking a task, opening a missing place. Every note this scenario writes is put back at the end of its step.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repo } from "../scripts/lib/obsidian.mjs";
@@ -72,32 +72,6 @@ export default async function (obs, t) {
 		} finally {
 			await obs.eval(`(() => { window.__fnStop(); return true; })()`);
 			await restore(task.path, before);
-		}
-	});
-
-	await t.step(`${device}: December's review offers ✱, done and hub lines, and Keep writes under Top three:`, async () => {
-		const candidates = await obs.eval(`${J}.reviewCandidates({ kind: 'month', month: 12 }, 2026)`);
-		const find = (text) => candidates.find((c) => c.text === text && c.source.month === 12 && c.source.day === 11);
-		t.check(find("Shipped the first Forever Notes build to my phone")?.reason.kind === "important", "✱ line");
-		t.check(find("Back up the photos")?.reason.kind === "done", "done to-do");
-		const linked = find("Long run along the river [[✱ Health]]")?.reason;
-		t.check(linked?.kind === "linked" && linked.title === "✱ Health", `hub line: ${JSON.stringify(linked)}`);
-		t.check(!candidates.some((c) => c.text === "Dinner with the neighbors"), "an event is not offered");
-		const quarter = await obs.eval(`${J}.reviewCandidates({ kind: 'quarter', quarter: 4 }, 2026)`);
-		t.check(quarter.some((c) => c.text === "Shipped the Forever Notes build" && c.source.month === 12 && c.reason.kind === "kept"), "Q4 offers December's kept line");
-
-		const path = "✱ December.md";
-		const before = await read(path);
-		const month = "{ kind: 'month', month: 12 }";
-		try {
-			t.check((await obs.eval(`${J}.isKept(${month}, 2026, ['Back up the photos'])`))[0] === false, "not kept yet");
-			t.check((await obs.eval(`${J}.keep(${month}, 2026, 'Back up the photos')`)) === true, "keep said no");
-			const after = await read(path);
-			t.check(after === before.replace("- Shipped the Forever Notes build\n", "- Shipped the Forever Notes build\n- Back up the photos\n"), JSON.stringify(after));
-			t.check((await obs.eval(`${J}.isKept(${month}, 2026, ['Back up the photos'])`))[0] === true, "kept now");
-			t.check((await obs.eval(`${J}.keep(${month}, 2026, 'Back up the photos')`)) === false && (await read(path)) === after, "keeping twice writes nothing");
-		} finally {
-			await restore(path, before);
 		}
 	});
 

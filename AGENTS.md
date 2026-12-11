@@ -2,7 +2,7 @@
 
 An Obsidian plugin for desktop and Android that brings the Forever Notes journal of Markup into Obsidian. Plugin id `forever-notes`. It adds a bar for moving between day, month, quarter and Years notes, a calendar, panels around Obsidian's own editor, marks, and a ✱ Home button. Notes never hold navigation: the plugin draws it.
 
-The approved design: https://ampcode.com/artifacts/forever-notes-plugin-design-ab29dcff-4070-4f82-9331-1698bed52b4e. Markup's own rules are in https://github.com/dinhtungdu/markup, `Sources/MarkupCore/ForeverNotes.swift`, `JournalPlace.swift` and `JournalReview.swift`.
+The approved design: https://ampcode.com/artifacts/forever-notes-plugin-design-ab29dcff-4070-4f82-9331-1698bed52b4e. Markup's own rules are in https://github.com/dinhtungdu/markup, `Sources/MarkupCore/ForeverNotes.swift`, and `JournalPlace.swift`.
 
 ## Commands
 

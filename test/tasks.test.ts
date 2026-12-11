@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import { markLines, parseMarkedLine, type JournalMark } from "../src/core/marks.ts";
 import { yearSections } from "../src/core/sections.ts";
-import { checkingTask, journalLines, openTasks, taskText, type DayFile } from "../src/core/tasks.ts";
+import { checkingTask, openTasks, taskText, type DayFile } from "../src/core/tasks.ts";
 
 function marked(text: string, from: number, to: number, mark: JournalMark): string {
 	const edit = markLines(text, from, to, mark);
@@ -65,15 +65,4 @@ test("ticking a task changes only its line in a file already in Markup's shape",
 	const day = "# Tuesday 2026\n\n- [ ] Call about [[✱ Career|career]]\n- Lunch\n\n# Monday 2025\n\nTalked [[✱ career]] again\n[[✱ Careers]] is another hub";
 	const [task] = openTasks([{ date: new Date(2026, 11, 1), path: "Daily/12-01.md", content: day }], new Date(2026, 11, 2));
 	expect(checkingTask(day, task!)).toBe(day.replace("- [ ] Call", "- [x] Call"));
-});
-
-test("journal lines keep open to-dos with their nested lines, done to-dos, ✱ lines and linking lines", () => {
-	const day = "# Friday 2026\n\n- [ ] Plan\n  - step\n- [x] Done\n- ✱ Big\n- plain ✱ star\n- See [[Note]]\n- plain\n\n# Thursday 2025\n\n- ✱ Old";
-	expect(journalLines(day)).toEqual([
-		{ year: 2026, line: 0, lines: ["- [ ] Plan", "  - step"] },
-		{ year: 2026, line: 2, lines: ["- [x] Done"] },
-		{ year: 2026, line: 3, lines: ["- ✱ Big"] },
-		{ year: 2026, line: 5, lines: ["- See [[Note]]"] },
-		{ year: 2025, line: 0, lines: ["- ✱ Old"] },
-	]);
 });
