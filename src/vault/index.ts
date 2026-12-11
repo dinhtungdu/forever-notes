@@ -56,11 +56,20 @@ export function createJournalVault(app: App, clock: Clock): JournalVault {
 	const { vault, metadataCache, workspace } = app;
 	const fileOf = (place: Place) => vault.getFileByPath(placePath(place));
 
+	// Obsidian keeps one metadata object per file content and makes a new one when the content changes, so what we work
+	// out from one is kept with it. The Years page asks this for 366 files on every draw.
+	const written = new WeakMap<CachedMetadata, number[]>();
 	function yearsWritten(path: string): number[] {
 		const file = vault.getFileByPath(path);
 		const cache = file && metadataCache.getFileCache(file);
-		return cache ? yearsWrittenFromOutline(outline(cache)) : [];
+		if (!cache) return [];
+		let years = written.get(cache);
+		if (!years) written.set(cache, (years = yearsWrittenFromOutline(outline(cache))));
+		return years;
 	}
+
+	// A day's open tasks, kept until its file changes, so a change to one note does not read the other 29 days again.
+	const tasksOfDay = new Map<string, { key: string; tasks: OpenTask[] }>();
 
 	async function read(place: Place): Promise<{ place: Place; content: string } | undefined> {
 		const file = fileOf(place);
@@ -130,15 +139,21 @@ export function createJournalVault(app: App, clock: Clock): JournalVault {
 
 		async openTasks() {
 			const today = clock.now();
-			const days: DayFile[] = [];
-			for (let back = 1; back <= LOOK_BACK_DAYS; back++) {
+			const found: OpenTask[] = [];
+			for (let back = LOOK_BACK_DAYS; back >= 1; back--) {
 				const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back);
 				const file = vault.getFileByPath(placePath(dayOf(date)));
 				const cache = file && metadataCache.getFileCache(file);
 				if (!file || !cache || !hasOpenTask(cache, date.getFullYear())) continue;
-				days.push({ date, path: file.path, content: await vault.cachedRead(file) });
+				const key = `${date.getFullYear()}:${file.stat.mtime}:${file.stat.size}`;
+				let day = tasksOfDay.get(file.path);
+				if (day?.key !== key) {
+					const days: DayFile[] = [{ date, path: file.path, content: await vault.cachedRead(file) }];
+					tasksOfDay.set(file.path, (day = { key, tasks: openTasks(days, today) }));
+				}
+				found.push(...day.tasks);
 			}
-			return openTasks(days, today);
+			return found;
 		},
 
 		async checkTask(task) {
