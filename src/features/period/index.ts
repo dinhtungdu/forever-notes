@@ -28,7 +28,8 @@ export const feature: Feature = {
 						// The day without the time, so the page is not drawn again only because the clock moved.
 						today: new Date(year, now.getMonth(), now.getDate()),
 						written: [...plugin.journal.daysWritten(year, place)],
-						open: all.filter((_, i) => !kept[i]),
+						// A line held by two days is offered once, from the first. Keep takes it off both, since it matches by text.
+						open: all.filter((candidate, i) => !kept[i] && all.findIndex((other) => other.text === candidate.text) === i),
 						allKept: all.length > 0 && kept.every(Boolean),
 					};
 				};

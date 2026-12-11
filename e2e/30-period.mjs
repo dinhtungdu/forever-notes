@@ -152,11 +152,14 @@ export default async function (obs, t) {
 		const candidates = await obs.eval(`(async () => {
 			const list = await ${J}.reviewCandidates({ kind: 'month', month: 12 }, 2026);
 			const kept = await ${J}.isKept({ kind: 'month', month: 12 }, 2026, list.map((c) => c.text));
-			return list.filter((_, i) => !kept[i]).map((c) => c.text);
+			return [...new Set(list.filter((_, i) => !kept[i]).map((c) => c.text))];
 		})()`).then((list) => list.map(visible));
 		const shown = seen.lines.map((line) => line.text);
 		t.check(JSON.stringify(shown) === JSON.stringify(candidates), `shown ${shown.length}, reviewCandidates ${candidates.length}:\n${shown.join("\n")}\n---\n${candidates.join("\n")}`);
 		t.check(seen.label === "From your days", `label: ${seen.label}`);
+		// Dec 2 and Dec 6 both hold this done to-do. It is offered once, from Dec 2.
+		const twice = seen.lines.filter((line) => line.text === "Renew the bike insurance");
+		t.check(twice.length === 1 && twice[0].when === "Dec 2 · done to-do", `a line two days hold: ${JSON.stringify(twice)}`);
 		const byText = (text) => seen.lines.find((line) => line.text === text);
 		t.check(byText("Shipped the first Forever Notes build to my phone")?.when === "Dec 11 · ✱ line", `✱ line: ${byText("Shipped the first Forever Notes build to my phone")?.when}`);
 		t.check(byText("Back up the photos")?.when === "Dec 11 · done to-do", `done: ${byText("Back up the photos")?.when}`);
