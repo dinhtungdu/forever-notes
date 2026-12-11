@@ -163,6 +163,8 @@ li:is(.fn-mark-event, .fn-mark-important) > .fn-mark-glyph { display: none; }
 }
 .markdown-rendered ul > li.task-list-item > .task-list-item-checkbox { margin: 0 0.35em 0 -1.6em; }
 .task-list-item-checkbox::after, .task-list-item-checkbox::before { content: none; display: none; }
+/* Obsidian draws its own check with `input[type=checkbox]:checked::after`, which beats the rule above. The disc already has one. */
+body input[type=checkbox].task-list-item-checkbox:checked::after { display: none; }
 /* A done task's text is muted, not struck through. */
 .markdown-source-view.mod-cm6 .HyperMD-task-line[data-task="x"], .markdown-source-view.mod-cm6 .HyperMD-task-line[data-task="X"],
 .markdown-rendered ul > li.task-list-item.is-checked { color: var(--text-muted); text-decoration: none; }
