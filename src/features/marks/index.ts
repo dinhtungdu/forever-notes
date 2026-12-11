@@ -1,8 +1,12 @@
-// The marks ✱ ○ – • in the editor and in reading view, and a command for each. Owned by the marks thread.
-// Marks are not an area panel. Use `plugin.registerEditorExtension(...)`, `plugin.registerMarkdownPostProcessor(...)` and `plugin.addCommand(...)`.
+// The marks ✱ ○ and the task circle in the editor and in reading view, and a command for each mark. Marks are not an area panel.
 import type { Feature } from "../types.ts";
+import { liveMarks } from "./live.ts";
+import { readingMarks } from "./reading.ts";
 
 export const feature: Feature = {
 	id: "marks",
-	load(_plugin) {},
+	load(plugin) {
+		plugin.registerEditorExtension(liveMarks());
+		plugin.registerMarkdownPostProcessor(readingMarks);
+	},
 };
