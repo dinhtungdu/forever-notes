@@ -106,6 +106,19 @@ export default async function (obs, t) {
 		t.check(after === before, `mounts before ${before}, while open ${during}, after closing ${after}`);
 	});
 
+	await t.step(`${device}: renaming an open journal note to a plain name takes its areas away, in live preview and reading view`, async () => {
+		for (const mode of ["source", "preview"]) {
+			await open("Daily/12-11.md", mode);
+			const before = await look();
+			await obs.eval(`(async () => { await app.fileManager.renameFile(app.vault.getFileByPath("Daily/12-11.md"), "Daily/renamed.md"); await new Promise((r) => setTimeout(r, 800)); return true; })()`);
+			const renamed = await look();
+			await obs.eval(`(async () => { await app.fileManager.renameFile(app.vault.getFileByPath("Daily/renamed.md"), "Daily/12-11.md"); await new Promise((r) => setTimeout(r, 800)); return true; })()`);
+			const back = await look();
+			t.check(before.bar.length === 1 && before.above.length === 1, `${mode} before: ${JSON.stringify(before)}`);
+			t.check(renamed.bar.length === 0 && renamed.above.length === 0 && renamed.below.length === 0, `${mode} after the rename: ${JSON.stringify(renamed)}`);
+			t.check(back.bar[0]?.text === "bar · day · 12-11" && back.above[0]?.text === "above · day · 12-11", `${mode} renamed back: ${JSON.stringify(back)}`);
+		}
+	});
 	} finally {
 		await obs.eval(`(() => { (window.__fnProbes ?? []).forEach((remove) => remove()); delete window.__fnProbes; return true; })()`);
 	}

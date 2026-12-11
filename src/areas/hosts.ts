@@ -36,7 +36,14 @@ export class AreaHosts {
 		this.plugin.registerEvent(workspace.on("layout-change", sync));
 		this.plugin.registerEvent(workspace.on("file-open", sync));
 		this.plugin.registerEvent(workspace.on("active-leaf-change", sync));
-		this.plugin.registerEvent(vault.on("rename", sync));
+		this.plugin.registerEvent(
+			vault.on("rename", () => {
+				sync();
+				// Live preview redraws its areas only on an editor transaction, and a rename sends none. `cm` is Obsidian's
+				// internal CodeMirror view (not in the public typings), hence the `?.`.
+				for (const leaf of workspace.getLeavesOfType("markdown")) (leaf.view as { editor?: { cm?: { dispatch(spec: object): void } } }).editor?.cm?.dispatch({});
+			}),
+		);
 		workspace.onLayoutReady(sync);
 		this.plugin.register(() => {
 			for (const view of [...this.hosted.keys()]) this.release(view);

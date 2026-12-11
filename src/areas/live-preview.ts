@@ -12,12 +12,16 @@ import type { Mount } from "./types.ts";
 const mounts = new WeakMap<HTMLElement, Mount>();
 
 class AreaWidget extends WidgetType {
+	// The path when the widget was made. A rename changes `file.path` in place, and the old widget must not look equal to the new one.
+	private readonly path: string;
+
 	constructor(private readonly registry: AreaRegistry, private readonly area: "above" | "below", private readonly file: TFile) {
 		super();
+		this.path = file.path;
 	}
 
 	eq(other: AreaWidget): boolean {
-		return other.area === this.area && other.file.path === this.file.path;
+		return other.area === this.area && other.path === this.path;
 	}
 
 	toDOM(): HTMLElement {
