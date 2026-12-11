@@ -1,6 +1,6 @@
 {
   "name": "forever-notes",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Forever Notes: the Markup journal inside Obsidian",
   "type": "module",
