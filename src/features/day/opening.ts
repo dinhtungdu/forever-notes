@@ -32,10 +32,14 @@ export function handleOpening(plugin: ForeverNotesPlugin): void {
 		if (!place || place.kind === "home") return;
 
 		const now = clock.now();
+		const text = view.getViewData();
 		const mode = view.currentMode as unknown as FoldingMode;
-		mode.applyFoldInfo?.(foldingEarlierYears(view.getViewData(), place.kind === "day" ? "days" : "years", now.getFullYear(), mode.getFoldInfo?.()));
+		const current = mode.getFoldInfo?.();
+		const folds = foldingEarlierYears(text, place.kind === "day" ? "days" : "years", now.getFullYear(), current);
+		// Obsidian restores the folds a note had when it was last open. Folding again costs a full redraw of the note.
+		if (JSON.stringify(folds) !== JSON.stringify(current)) mode.applyFoldInfo?.(folds);
 		const live = view.getMode() === "source" && (view.getState() as { source?: boolean }).source !== true;
-		const slot = live && place.kind === "day" && samePlace(place, dayOf(now)) ? missingDayHeading(view.getViewData(), now) : undefined;
+		const slot = live && place.kind === "day" && samePlace(place, dayOf(now)) ? missingDayHeading(text, now) : undefined;
 		if (slot) {
 			view.editor.setCursor(view.editor.offsetToPos(slot.to));
 			view.editor.focus();
