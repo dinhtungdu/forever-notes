@@ -3,6 +3,7 @@ import { Component, MarkdownRenderer, moment, setIcon } from "obsidian";
 import type ForeverNotesPlugin from "../../main.ts";
 import type { AreaNote } from "../../areas/types.ts";
 import { dayOf, placePath, taskText, type DayPlace } from "../../core/index.ts";
+import { live } from "../live.ts";
 import { nextDay, weekOf } from "./rules.ts";
 
 export function addPanels(plugin: ForeverNotesPlugin): void {
@@ -101,29 +102,4 @@ export function addPanels(plugin: ForeverNotesPlugin): void {
 			});
 		},
 	});
-}
-
-/**
- * Draws a panel from `load` now, and again whenever the journal changes, but only when what it shows has changed, so
- * typing in a note does not redraw it. Returns a function that loads and draws again. Each panel draw has its own
- * `component`, so the listener ends when the panel is redrawn or removed.
- */
-function live<T>(plugin: ForeverNotesPlugin, component: Component, load: () => T | Promise<T>, draw: (value: T) => void): (force?: boolean) => Promise<void> {
-	let shown: string | undefined;
-	let latest = 0;
-	const update = async (force = false) => {
-		const run = ++latest;
-		try {
-			const value = await load();
-			const key = JSON.stringify(value);
-			if (run !== latest || (key === shown && !force)) return;
-			shown = key;
-			draw(value);
-		} catch (error) {
-			console.error("[forever-notes] day panel failed", error);
-		}
-	};
-	component.register(plugin.journal.onChange(() => void update()));
-	void update();
-	return update;
 }

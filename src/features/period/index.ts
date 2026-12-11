@@ -1,9 +1,9 @@
 // Month, quarter and Years panels, with Keep. Owned by the period thread.
 // One panel in the `above` area. A month shows its days and what came up from them, a quarter its months and what the
 // months kept, Years its quarters and every day of the year. Keep copies a line into this year's section.
-import type { Component } from "obsidian";
 import { dayDate, MONTH_NAMES, placeDays, placeChildren, placeName, placePath, type Candidate, type DayPlace, type Place } from "../../core/index.ts";
 import type ForeverNotesPlugin from "../../main.ts";
+import { live } from "../live.ts";
 import type { Feature } from "../types.ts";
 import { candidateSource, isLater, isSameDay, linkParts, mondayIndex, monthSummary, dayCount, yearsCount } from "./model.ts";
 
@@ -18,36 +18,34 @@ export const feature: Feature = {
 			appliesTo: (note) => note.kind === "month" || note.kind === "quarter" || note.kind === "years",
 			render(el, note, component) {
 				const place = plugin.journal.placeOf(note.file);
-				if (place) drawLive(plugin, el, place, component);
+				if (!place) return;
+				const load = async () => {
+					const now = plugin.clock.now();
+					const year = now.getFullYear();
+					const all = await plugin.journal.reviewCandidates(place, year);
+					const kept = await Promise.all(all.map((candidate) => plugin.journal.isKept(place, year, candidate.text)));
+					return {
+						// The day without the time, so the page is not drawn again only because the clock moved.
+						today: new Date(year, now.getMonth(), now.getDate()),
+						written: [...plugin.journal.daysWritten(year, place)],
+						open: all.filter((_, i) => !kept[i]),
+						allKept: all.length > 0 && kept.every(Boolean),
+					};
+				};
+				const update = live(plugin, component, load, ({ today, written: paths, open, allKept }) => {
+					el.empty();
+					const year = today.getFullYear();
+					const written = new Set(paths);
+					const page = el.createDiv({ cls: `fn-period fn-period-${place.kind}` });
+					if (place.kind === "month") month(plugin, page, place.month, year, today, written);
+					else if (place.kind === "quarter") quarter(plugin, page, place, year, today, written);
+					else years(plugin, page, year, today, written);
+					review(plugin, page, place, year, open, allKept, () => update(true));
+				});
 			},
 		});
 	},
 };
-
-/** Draws the page into `el`, and again whenever the journal changes. Nothing is kept between draws. */
-function drawLive(plugin: ForeverNotesPlugin, el: HTMLElement, place: Place, component: Component): void {
-	let alive = true;
-	let turn = 0;
-	const draw = async () => {
-		const mine = ++turn;
-		const today = plugin.clock.now();
-		const year = today.getFullYear();
-		const written = plugin.journal.daysWritten(year, place);
-		const all = await plugin.journal.reviewCandidates(place, year);
-		const kept = await Promise.all(all.map((candidate) => plugin.journal.isKept(place, year, candidate.text)));
-		// A newer draw, or a panel that was removed, must not paint over this one.
-		if (!alive || mine !== turn) return;
-		el.empty();
-		const page = el.createDiv({ cls: `fn-period fn-period-${place.kind}` });
-		if (place.kind === "month") month(plugin, page, place.month, year, today, written);
-		else if (place.kind === "quarter") quarter(plugin, page, place, year, today, written);
-		else years(plugin, page, year, today, written);
-		review(plugin, page, place, year, all.filter((_, i) => !kept[i]), all.length > 0 && kept.every(Boolean), draw);
-	};
-	component.register(() => (alive = false));
-	component.register(plugin.journal.onChange(() => void draw()));
-	void draw();
-}
 
 function month(plugin: ForeverNotesPlugin, page: HTMLElement, month: number, year: number, today: Date, written: ReadonlySet<string>): void {
 	const section = page.createDiv({ cls: "fn-period-section" });
