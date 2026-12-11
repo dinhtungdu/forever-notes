@@ -81,7 +81,7 @@
 .fn-day-label { margin-bottom: var(--size-4-1); color: var(--text-muted); font-size: var(--font-ui-small); }
 .fn-day-section { padding: var(--size-4-2) 0; }
 
-.fn-day-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: var(--size-4-1) 0; border-bottom: 1px solid var(--background-modifier-border); }
+.fn-day-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: var(--size-4-1) 0; border-bottom: 1px solid var(--background-modifier-border); margin-bottom: var(--size-4-4); }
 .fn-area [data-panel^="day."] .fn-day-weekday { display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: var(--size-4-1) 0; border-radius: var(--radius-m); color: var(--text-muted); font-size: var(--font-ui-smaller); }
 .fn-area [data-panel^="day."] .fn-day-weekday:hover { background: var(--background-modifier-hover); }
 .fn-area [data-panel^="day."] .fn-day-weekday.is-shown { background: var(--background-modifier-active-hover); color: var(--text-normal); }
