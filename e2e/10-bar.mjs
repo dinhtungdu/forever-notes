@@ -46,7 +46,7 @@ export default async function (obs, t) {
 			return true;
 		})()`);
 	const active = () => obs.eval(`app.workspace.getActiveFile()?.path`);
-	const bar = () => `app.workspace.getMostRecentLeaf().view.contentEl.querySelector('.fn-bar')`;
+	const bar = () => `app.workspace.getMostRecentLeaf().view.containerEl.querySelector('.fn-bar')`;
 	/** What the bar shows right now: the trail's labels, and which buttons it has. */
 	const look = () =>
 		obs.eval(`(() => {
@@ -144,8 +144,11 @@ export default async function (obs, t) {
 					buttons: [...bar.querySelectorAll('.fn-bar-button')].map((e) => [Math.round(rect(e).left), Math.round(rect(e).right), Math.round(rect(e).width), Math.round(rect(e).height)]),
 					items: [...bar.querySelectorAll('.fn-trail-item')].map((e) => Math.round(rect(e).height)),
 					row: [Math.round(row.height)],
+					// On a phone: the right edge of Obsidian's left header button and the left edge of its right ones.
+					header: [bar.parentElement.querySelector('.view-header-left'), bar.parentElement.querySelector('.view-actions')].map((e) => e && Math.round(e.getBoundingClientRect()[e.matches('.view-actions') ? 'left' : 'right'])),
 				};
 			})()`);
+			if (obs.mobile) t.check(box.header[0] <= box.view[0] && box.view[1] <= box.header[1], `${path}: the bar is not between the header's buttons: ${JSON.stringify(box)}`);
 			t.check(box.buttons.length === 3, `${path}: ${box.buttons.length} buttons`);
 			t.check(box.buttons.every(([left, right, w, h]) => w >= 32 && h >= 32 && left >= box.view[0] && right <= box.view[1]), `${path}: buttons ${JSON.stringify(box)}`);
 			t.check(box.row[0] <= 48 && box.items.every((h) => h >= 32), `${path}: bar is more than one line: ${JSON.stringify(box)}`);

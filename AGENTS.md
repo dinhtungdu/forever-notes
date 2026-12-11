@@ -75,7 +75,7 @@ How the areas work, so you know what to expect (`src/areas/`):
 - `bar`: a `div.fn-bar` that is the first child of the view's `.view-content`. CSS makes that content a column (`.fn-has-bar`), so the note's editor or reading view takes the rest of the height and the bar never scrolls. The content also gets `fn-kind-<kind>` (`fn-kind-day`, `fn-kind-month`, `fn-kind-quarter`, `fn-kind-years`, `fn-kind-home`), so a feature can style one kind of journal note, such as hiding the `12-11` title of day notes with `.fn-kind-day .inline-title`.
 - `above` and `below` in live preview: two CodeMirror block widgets (`Decoration.widget({ block: true })`) from one `registerEditorExtension` state field, at the start and the end of the document. They are inside the editor's content, so they scroll with it. Only Live Preview gets them, not Source mode.
 - `above` and `below` in reading view: elements inside `.markdown-preview-sizer`, after `.mod-header` and before `.mod-footer`, kept in place by a `MutationObserver`. They scroll with the sections.
-- On a phone, Obsidian's view header is a row of buttons floating over the top of the content. The bar sits above them.
+- On a phone, Obsidian's view header is a row of buttons floating over the top of the content. The bar joins that row, as a flex item between its left button and its right buttons (`.view-actions`), styled like them with Obsidian's `mod-raised`. So on a phone `.fn-bar` is inside the view's `.view-header`, not its `.view-content`: look it up from `view.containerEl`.
 - `plugin.clock.now()` is the only source of "now". Never call `new Date()` or `Date.now()` for the current time anywhere else.
 
 ## The fixed date and the fixture vault

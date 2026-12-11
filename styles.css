@@ -6,6 +6,10 @@
 .view-content.fn-has-bar > .markdown-reading-view { flex: 1 1 0; min-height: 0; height: auto; }
 .fn-bar { flex: none; border-bottom: 1px solid var(--background-modifier-border); background: var(--background-primary); }
 .fn-bar.is-empty, .fn-area.is-empty { display: none; }
+/* On a phone the bar is in Obsidian's floating header row, between its buttons, and looks like them (`mod-raised`). */
+.is-phone .view-header > .fn-bar { flex: 1 1 0; min-width: 0; display: flex; align-items: center; height: var(--view-header-height); border-radius: var(--view-header-action-radius); }
+.is-phone .view-header > .fn-bar > .fn-panel { flex: 1; min-width: 0; }
+.is-phone .view-header > .fn-bar .fn-bar-row { padding: 0 var(--size-2-2); }
 /* In reading view the areas sit between the sections, so they take the same width as the text. */
 .markdown-preview-sizer > .fn-area { max-width: var(--file-line-width); margin-inline: auto; width: 100%; }
 .is-readable-line-width .cm-content > .fn-area { max-width: none; }

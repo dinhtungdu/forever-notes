@@ -26,14 +26,15 @@ export default async function (obs, t) {
 	/** Which probes are on screen right now, and where. Boxes the other mode keeps hidden do not count. */
 	const look = () => obs.eval(`(() => {
 		const view = app.workspace.getLeavesOfType('markdown')[0].view;
-		const root = view.contentEl;
+		const root = view.containerEl; // On a phone the bar is in the view's header, outside its content.
 		const scroller = view.getMode() === 'preview' ? root.querySelector('.markdown-reading-view .markdown-preview-view') : root.querySelector('.cm-scroller');
 		const boxes = (area) => Array.from(root.querySelectorAll(area === 'bar' ? '.fn-bar .fn-e2e-probe' : '.fn-area-' + area + ' .fn-e2e-probe'))
 			.map((e) => ({ text: e.textContent.trim(), rect: e.getBoundingClientRect() }))
 			.filter((b) => b.rect.width > 0 && b.rect.height > 0)
 			.map((b) => ({ text: b.text, top: Math.round(b.rect.top), bottom: Math.round(b.rect.bottom) }));
 		const view_ = scroller.getBoundingClientRect();
-		return { bar: boxes('bar'), above: boxes('above'), below: boxes('below'), scrollTop: scroller.scrollTop, overflow: scroller.scrollHeight - scroller.clientHeight, viewTop: Math.round(view_.top), viewBottom: Math.round(view_.bottom) };
+		const header = root.querySelector('.view-header');
+		return { headerTop: header ? Math.round(header.getBoundingClientRect().top) : null, bar: boxes('bar'), above: boxes('above'), below: boxes('below'), scrollTop: scroller.scrollTop, overflow: scroller.scrollHeight - scroller.clientHeight, viewTop: Math.round(view_.top), viewBottom: Math.round(view_.bottom) };
 	})()`);
 	const scrollTo = (where) => obs.eval(`(async () => {
 		const view = app.workspace.getLeavesOfType('markdown')[0].view;
@@ -56,7 +57,9 @@ export default async function (obs, t) {
 
 			await scrollTo("bottom");
 			const bottom = await look();
-			t.check(bottom.bar.length === 1 && bottom.bar[0].top === top.bar[0].top, `the bar moved: ${top.bar[0].top} to ${bottom.bar[0]?.top}`);
+			// On a phone the bar is in Obsidian's header row, which Obsidian slides away while the note scrolls down. It moves with that row.
+			const pinned = obs.mobile ? (box, view) => box.top - view.headerTop : (box) => box.top;
+			t.check(bottom.bar.length === 1 && pinned(bottom.bar[0], bottom) === pinned(top.bar[0], top), `the bar moved: ${JSON.stringify(top.bar[0])} header ${top.headerTop} to ${JSON.stringify(bottom.bar[0])} header ${bottom.headerTop}`);
 			t.check(bottom.above.length === 0 || bottom.above[0].bottom <= bottom.viewTop, "the 'above' box did not scroll up with the note");
 			t.check(bottom.below.length === 1 && bottom.below[0].text === "below · day · 12-11", `below: ${JSON.stringify(bottom.below)}`);
 			t.check(bottom.below[0].bottom <= bottom.viewBottom && bottom.below[0].top >= bottom.viewTop, "the 'below' box is on screen after scrolling to the end");

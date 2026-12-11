@@ -2,11 +2,12 @@
 // blocks of reading view. (Live preview draws `above` and `below` inside the editor: see live-preview.ts.)
 //
 // - bar: the first child of the view's content, so it never scrolls. CSS turns the content into a column (`fn-has-bar`).
+//   On a phone it sits in Obsidian's floating header row instead, between the header's left and right buttons.
 //   The content also gets `fn-kind-<kind>`, such as `fn-kind-day`, so a feature can style one kind of journal note.
 // - reading view: Obsidian renders a note as sections inside `.markdown-preview-sizer`, between `.mod-header` and
 //   `.mod-footer`. `above` goes between the header and the first section, `below` between the last section and the footer,
 //   so both scroll with the note. Obsidian builds and rebuilds that list itself, so a MutationObserver puts them back.
-import { MarkdownView, type TFile } from "obsidian";
+import { MarkdownView, Platform, type TFile } from "obsidian";
 import { dayOf, placePath } from "../core/index.ts";
 import { noteKind } from "../core/kind.ts";
 import type ForeverNotesPlugin from "../main.ts";
@@ -87,7 +88,12 @@ export class AreaHosts {
 			const el = createDiv({ cls: "fn-bar fn-area fn-area-bar" });
 			hosted.bar = { el, mount: this.plugin.areas.mount("bar", el, file) };
 		}
-		if (view.contentEl.firstElementChild !== hosted.bar.el) view.contentEl.prepend(hosted.bar.el);
+		// On a phone, Obsidian's view header is a row of buttons floating over the note. The bar joins that row, between them.
+		const header = Platform.isPhone ? view.containerEl.querySelector<HTMLElement>(":scope > .view-header") : null;
+		const actions = header?.querySelector(":scope > .view-actions") ?? null;
+		if (header && (hosted.bar.el.parentElement !== header || hosted.bar.el.nextElementSibling !== actions)) header.insertBefore(hosted.bar.el, actions);
+		else if (!header && view.contentEl.firstElementChild !== hosted.bar.el) view.contentEl.prepend(hosted.bar.el);
+		hosted.bar.el.toggleClass("mod-raised", !!header);
 		view.contentEl.addClass("fn-has-bar", `fn-kind-${noteKind(file.path)}`);
 
 		const sizer = view.getMode() === "preview" ? view.contentEl.querySelector<HTMLElement>(".markdown-reading-view .markdown-preview-sizer") : null;
