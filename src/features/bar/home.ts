@@ -8,9 +8,10 @@ const QUICK_ITEM = "mobileQuickRibbonItem";
 
 // `getConfig`, `setConfig` and the ribbon's `items` are not in Obsidian's public typings. Both are what Obsidian's own
 // Appearance setting and bottom bar use (checked in Obsidian 1.15.1), so they are the only way to set it from a plugin.
+// Either may be gone in a later Obsidian, so each is checked before use.
 interface InternalApp {
-	vault: { getConfig(key: string): unknown; setConfig(key: string, value: unknown): void };
-	workspace: { leftRibbon: { items: { id: string; buttonEl: HTMLElement }[] } };
+	vault: { getConfig?: (key: string) => unknown; setConfig?: (key: string, value: unknown) => void };
+	workspace: { leftRibbon?: { items?: { id: string; buttonEl: HTMLElement }[] } };
 }
 
 export function addHomeButton(plugin: ForeverNotesPlugin) {
@@ -30,18 +31,22 @@ class HomeSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		const app = this.plugin.app as unknown as InternalApp;
 		// The ribbon item's id is made by Obsidian, so read it from the item that owns our button.
-		const id = app.workspace.leftRibbon.items.find((item) => item.buttonEl === this.button)?.id;
-		const isSet = id !== undefined && app.vault.getConfig(QUICK_ITEM) === id;
+		const id = app.workspace.leftRibbon?.items?.find((item) => item.buttonEl === this.button)?.id;
+		const { getConfig, setConfig } = app.vault;
 		containerEl.empty();
-		new Setting(containerEl)
-			.setName("✱ Home in the phone's bottom bar")
+		const setting = new Setting(containerEl).setName("✱ Home in the phone's bottom bar");
+		if (id === undefined || typeof getConfig !== "function" || typeof setConfig !== "function") {
+			setting.setDesc("This version of Obsidian does not let Forever Notes set it. Pick ✱ Home by hand in Appearance › Quick access ribbon item.");
+			return;
+		}
+		const isSet = getConfig.call(app.vault, QUICK_ITEM) === id;
+		setting
 			.setDesc("Makes ✱ Home the last button of the bottom bar on a phone. You can also pick it by hand in Appearance › Quick access ribbon item.")
 			.addButton((button) => {
-				button.setButtonText(isSet ? "✓ Set" : "Set as last button").setDisabled(isSet || id === undefined);
+				button.setButtonText(isSet ? "✓ Set" : "Set as last button").setDisabled(isSet);
 				if (!isSet) button.setCta();
 				button.onClick(() => {
-					if (id === undefined) return;
-					app.vault.setConfig(QUICK_ITEM, id);
+					setConfig.call(app.vault, QUICK_ITEM, id);
 					this.display();
 				});
 			});
