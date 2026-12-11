@@ -1,8 +1,20 @@
 // The three areas on a day note: the bar, and `above` and `below` the text, in live preview and in reading view.
-// Each area must show its stub box once, the bar must stay put while the note scrolls, and `above` and `below` must scroll with the note.
+// The scenario adds its own probe panel to each area, so it does not depend on what the features draw.
+// Each area must show its probe once, the bar must stay put while the note scrolls, and `above` and `below` must scroll with the note.
 // Screenshots (`areas-<mode>-<top|bottom>-<desktop|mobile>.png`) go to the shots folder.
 export default async function (obs, t) {
 	const device = obs.mobile ? "mobile" : "desktop";
+	await obs.eval(`(() => {
+		const plugin = app.plugins.getPlugin("forever-notes");
+		window.__fnProbes = ["bar", "above", "below"].map((area) => plugin.areas.add({
+			id: "e2e.probe-" + area,
+			area,
+			render: (el, note) => el.createDiv({ cls: "fn-e2e-probe", text: area + " · " + note.kind + " · " + note.file.basename }),
+		}));
+		plugin.areas.refresh();
+		return true;
+	})()`);
+	try {
 	const open = (path, mode) => obs.eval(`(async () => {
 		const file = app.vault.getFileByPath(${JSON.stringify(path)});
 		const leaf = app.workspace.getLeaf(false);
@@ -11,12 +23,12 @@ export default async function (obs, t) {
 		await new Promise((r) => setTimeout(r, 1000));
 		return true;
 	})()`);
-	/** Which stub boxes are on screen right now, and where. Boxes the other mode keeps hidden do not count. */
+	/** Which probes are on screen right now, and where. Boxes the other mode keeps hidden do not count. */
 	const look = () => obs.eval(`(() => {
 		const view = app.workspace.getLeavesOfType('markdown')[0].view;
 		const root = view.contentEl;
 		const scroller = view.getMode() === 'preview' ? root.querySelector('.markdown-reading-view .markdown-preview-view') : root.querySelector('.cm-scroller');
-		const boxes = (area) => Array.from(root.querySelectorAll(area === 'bar' ? '.fn-bar .fn-stub' : '.fn-area-' + area + ' .fn-stub'))
+		const boxes = (area) => Array.from(root.querySelectorAll(area === 'bar' ? '.fn-bar .fn-e2e-probe' : '.fn-area-' + area + ' .fn-e2e-probe'))
 			.map((e) => ({ text: e.textContent.trim(), rect: e.getBoundingClientRect() }))
 			.filter((b) => b.rect.width > 0 && b.rect.height > 0)
 			.map((b) => ({ text: b.text, top: Math.round(b.rect.top), bottom: Math.round(b.rect.bottom) }));
@@ -36,8 +48,8 @@ export default async function (obs, t) {
 			await open("Daily/12-11.md", mode);
 			await scrollTo("top");
 			const top = await look();
-			t.check(top.bar.length === 1 && top.bar[0].text === "bar (stub) · day · 12-11", `bar: ${JSON.stringify(top.bar)}`);
-			t.check(top.above.length === 1 && top.above[0].text === "day (stub) · above · 12-11", `above: ${JSON.stringify(top.above)}`);
+			t.check(top.bar.length === 1 && top.bar[0].text === "bar · day · 12-11", `bar: ${JSON.stringify(top.bar)}`);
+			t.check(top.above.length === 1 && top.above[0].text === "above · day · 12-11", `above: ${JSON.stringify(top.above)}`);
 			t.check(top.bar[0].bottom <= top.above[0].top, "the bar sits above the 'above' box");
 			t.check(top.overflow > 50, `the note must be longer than the screen to test scrolling (overflow ${top.overflow})`);
 			await obs.screenshot(`areas-${name}-top-${device}`);
@@ -46,7 +58,7 @@ export default async function (obs, t) {
 			const bottom = await look();
 			t.check(bottom.bar.length === 1 && bottom.bar[0].top === top.bar[0].top, `the bar moved: ${top.bar[0].top} to ${bottom.bar[0]?.top}`);
 			t.check(bottom.above.length === 0 || bottom.above[0].bottom <= bottom.viewTop, "the 'above' box did not scroll up with the note");
-			t.check(bottom.below.length === 1 && bottom.below[0].text === "day (stub) · below · 12-11", `below: ${JSON.stringify(bottom.below)}`);
+			t.check(bottom.below.length === 1 && bottom.below[0].text === "below · day · 12-11", `below: ${JSON.stringify(bottom.below)}`);
 			t.check(bottom.below[0].bottom <= bottom.viewBottom && bottom.below[0].top >= bottom.viewTop, "the 'below' box is on screen after scrolling to the end");
 			await obs.screenshot(`areas-${name}-bottom-${device}`);
 		});
@@ -58,14 +70,17 @@ export default async function (obs, t) {
 		const kinds = () => obs.eval(`[...app.workspace.getMostRecentLeaf().view.contentEl.classList].filter((c) => c.startsWith("fn-kind-")).join(" ")`);
 		let seen = await look();
 		t.check((await kinds()) === "fn-kind-day", `day kind class: ${await kinds()}`);
-		t.check(seen.bar[0]?.text === "bar (stub) · day · 12-10" && seen.above[0]?.text === "day (stub) · above · 12-10", JSON.stringify(seen));
+		t.check(seen.bar[0]?.text === "bar · day · 12-10" && seen.above[0]?.text === "above · day · 12-10", JSON.stringify(seen));
 		await open("✱ December.md", "source");
 		seen = await look();
 		t.check((await kinds()) === "fn-kind-month", `month kind class: ${await kinds()}`);
-		t.check(seen.bar[0]?.text === "bar (stub) · month · ✱ December" && seen.above[0]?.text === "period (stub) · above · ✱ December", JSON.stringify(seen));
+		t.check(seen.bar[0]?.text === "bar · month · ✱ December" && seen.above[0]?.text === "above · month · ✱ December", JSON.stringify(seen));
 		await open("✱ Health.md", "source");
 		seen = await look();
 		t.check((await kinds()) === "", `a hub note keeps a kind class: ${await kinds()}`);
 		t.check(seen.bar.length === 0 && seen.above.length === 0 && seen.below.length === 0, `a hub note shows areas: ${JSON.stringify(seen)}`);
 	});
+	} finally {
+		await obs.eval(`(() => { (window.__fnProbes ?? []).forEach((remove) => remove()); delete window.__fnProbes; return true; })()`);
+	}
 }
