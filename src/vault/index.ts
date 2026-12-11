@@ -68,8 +68,8 @@ export interface JournalVault {
 	reviewCandidates(place: Place, year: number): Promise<Candidate[]>;
 	/** Keeps `text` in the place's `year` section, under `Top three:` or `#### Review`. False when it was already kept. */
 	keep(place: Place, year: number, text: string): Promise<boolean>;
-	/** True when the place's `year` section already holds the line. */
-	isKept(place: Place, year: number, text: string): Promise<boolean>;
+	/** For each line, true when the place's `year` section already holds it. Reads the note once. */
+	isKept(place: Place, year: number, texts: readonly string[]): Promise<boolean[]>;
 	/**
 	 * Calls `listener` when a journal note, a hub or a project changes, is deleted or is renamed, and once the metadata
 	 * cache has first resolved. Returns a function that stops it: hand it to `component.register`.
@@ -225,9 +225,9 @@ export function createJournalVault(app: App, clock: Clock): JournalVault {
 			return process(file, (content) => (isKept(content, text, year) ? undefined : keeping(content, text, place, year)));
 		},
 
-		async isKept(place, year, text) {
+		async isKept(place, year, texts) {
 			const note = await read(place);
-			return note !== undefined && isKept(note.content, text, year);
+			return texts.map((text) => note !== undefined && isKept(note.content, text, year));
 		},
 
 		onChange(listener) {

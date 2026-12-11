@@ -116,11 +116,11 @@ export default async function (obs, t) {
 		const before = await read(path);
 		const month = "{ kind: 'month', month: 12 }";
 		try {
-			t.check((await obs.eval(`${J}.isKept(${month}, 2026, 'Back up the photos')`)) === false, "not kept yet");
+			t.check((await obs.eval(`${J}.isKept(${month}, 2026, ['Back up the photos'])`))[0] === false, "not kept yet");
 			t.check((await obs.eval(`${J}.keep(${month}, 2026, 'Back up the photos')`)) === true, "keep said no");
 			const after = await read(path);
 			t.check(after === before.replace("- Shipped the Forever Notes build\n", "- Shipped the Forever Notes build\n- Back up the photos\n"), JSON.stringify(after));
-			t.check((await obs.eval(`${J}.isKept(${month}, 2026, 'Back up the photos')`)) === true, "kept now");
+			t.check((await obs.eval(`${J}.isKept(${month}, 2026, ['Back up the photos'])`))[0] === true, "kept now");
 			t.check((await obs.eval(`${J}.keep(${month}, 2026, 'Back up the photos')`)) === false && (await read(path)) === after, "keeping twice writes nothing");
 		} finally {
 			await restore(path, before);

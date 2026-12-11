@@ -151,7 +151,7 @@ export default async function (obs, t) {
 		const visible = (text) => text.replace(/\[\[([^\]|#]+)[^\]]*\]\]/g, "$1");
 		const candidates = await obs.eval(`(async () => {
 			const list = await ${J}.reviewCandidates({ kind: 'month', month: 12 }, 2026);
-			const kept = await Promise.all(list.map((c) => ${J}.isKept({ kind: 'month', month: 12 }, 2026, c.text)));
+			const kept = await ${J}.isKept({ kind: 'month', month: 12 }, 2026, list.map((c) => c.text));
 			return list.filter((_, i) => !kept[i]).map((c) => c.text);
 		})()`).then((list) => list.map(visible));
 		const shown = seen.lines.map((line) => line.text);

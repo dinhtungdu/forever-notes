@@ -23,7 +23,7 @@ export const feature: Feature = {
 					const now = plugin.clock.now();
 					const year = now.getFullYear();
 					const all = await plugin.journal.reviewCandidates(place, year);
-					const kept = await Promise.all(all.map((candidate) => plugin.journal.isKept(place, year, candidate.text)));
+					const kept = await plugin.journal.isKept(place, year, all.map((candidate) => candidate.text));
 					return {
 						// The day without the time, so the page is not drawn again only because the clock moved.
 						today: new Date(year, now.getMonth(), now.getDate()),
