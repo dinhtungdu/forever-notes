@@ -55,13 +55,17 @@ export default async function (obs, t) {
 	await t.step(`${device}: opening another day in the same view redraws the areas; a plain note has none`, async () => {
 		await open("Daily/12-11.md", "source");
 		await open("Daily/12-10.md", "source");
+		const kinds = () => obs.eval(`[...app.workspace.getMostRecentLeaf().view.contentEl.classList].filter((c) => c.startsWith("fn-kind-")).join(" ")`);
 		let seen = await look();
+		t.check((await kinds()) === "fn-kind-day", `day kind class: ${await kinds()}`);
 		t.check(seen.bar[0]?.text === "bar (stub) · day · 12-10" && seen.above[0]?.text === "day (stub) · above · 12-10", JSON.stringify(seen));
 		await open("✱ December.md", "source");
 		seen = await look();
+		t.check((await kinds()) === "fn-kind-month", `month kind class: ${await kinds()}`);
 		t.check(seen.bar[0]?.text === "bar (stub) · month · ✱ December" && seen.above[0]?.text === "period (stub) · above · ✱ December", JSON.stringify(seen));
 		await open("✱ Health.md", "source");
 		seen = await look();
+		t.check((await kinds()) === "", `a hub note keeps a kind class: ${await kinds()}`);
 		t.check(seen.bar.length === 0 && seen.above.length === 0 && seen.below.length === 0, `a hub note shows areas: ${JSON.stringify(seen)}`);
 	});
 }

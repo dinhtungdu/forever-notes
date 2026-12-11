@@ -2,6 +2,7 @@
 // blocks of reading view. (Live preview draws `above` and `below` inside the editor: see live-preview.ts.)
 //
 // - bar: the first child of the view's content, so it never scrolls. CSS turns the content into a column (`fn-has-bar`).
+//   The content also gets `fn-kind-<kind>`, such as `fn-kind-day`, so a feature can style one kind of journal note.
 // - reading view: Obsidian renders a note as sections inside `.markdown-preview-sizer`, between `.mod-header` and
 //   `.mod-footer`. `above` goes between the header and the first section, `below` between the last section and the footer,
 //   so both scroll with the note. Obsidian builds and rebuilds that list itself, so a MutationObserver puts them back.
@@ -69,7 +70,7 @@ export class AreaHosts {
 			hosted.bar = { el, mount: this.plugin.areas.mount("bar", el, file) };
 		}
 		if (view.contentEl.firstElementChild !== hosted.bar.el) view.contentEl.prepend(hosted.bar.el);
-		view.contentEl.addClass("fn-has-bar");
+		view.contentEl.addClass("fn-has-bar", `fn-kind-${noteKind(file.path)}`);
 
 		const sizer = view.getMode() === "preview" ? view.contentEl.querySelector<HTMLElement>(".markdown-reading-view .markdown-preview-sizer") : null;
 		if (hosted.reading && hosted.reading.sizer !== sizer) this.releaseReading(hosted);
@@ -112,7 +113,7 @@ export class AreaHosts {
 		this.releaseReading(hosted);
 		hosted.bar?.mount.destroy();
 		hosted.bar?.el.remove();
-		view.contentEl.removeClass("fn-has-bar");
+		view.contentEl.removeClass("fn-has-bar", `fn-kind-${noteKind(hosted.path)}`);
 		this.hosted.delete(view);
 	}
 }
