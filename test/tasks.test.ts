@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import { markLines, parseMarkedLine, type JournalMark } from "../src/core/marks.ts";
 import { yearSections } from "../src/core/sections.ts";
-import { blockAt, checkingTask, journalLines, openTasks, outdented, removingTask, replacingLine, taskText, type DayFile } from "../src/core/tasks.ts";
+import { checkingTask, journalLines, openTasks, taskText, type DayFile } from "../src/core/tasks.ts";
 
 function marked(text: string, from: number, to: number, mark: JournalMark): string {
 	const edit = markLines(text, from, to, mark);
@@ -51,7 +51,6 @@ Notes about [ ] brackets
 	// Oldest first; eggs travels with Groceries; checked, other years and today stay out.
 	expect(open.map(taskText)).toEqual(["Groceries", "Book the cabin", "Yesterday"]);
 	expect(open[0]?.lines).toEqual(["- [ ] Groceries", "  - oat milk", "  - [ ] eggs"]);
-	expect(outdented(open[1]!.lines)).toBe("- [ ] Book the cabin");
 
 	const checked = checkingTask(earlier, open[1]!)!;
 	expect(yearSections(checked, "days")[0]?.body).toBe(
@@ -59,37 +58,13 @@ Notes about [ ] brackets
 	);
 	expect(yearSections(checked, "days")[1]?.body).toBe("- [ ] Last year's to-do");
 
-	const removed = removingTask(earlier, open[0]!)!;
-	expect(yearSections(removed, "days")[0]?.body).toBe("- [x] Dry cleaning\n- Offsite\n  - [ ] Book the cabin\nNotes about [ ] brackets");
-	expect(removingTask(removed, open[1]!)).toBeUndefined(); // a to-do no longer where it was is left alone
-	expect(checkingTask(removed, open[0]!)).toBeUndefined();
+	expect(checkingTask(checked, open[1]!)).toBeUndefined(); // a to-do no longer where it was is left alone
 });
 
 test("ticking a task changes only its line in a file already in Markup's shape", () => {
 	const day = "# Tuesday 2026\n\n- [ ] Call about [[✱ Career|career]]\n- Lunch\n\n# Monday 2025\n\nTalked [[✱ career]] again\n[[✱ Careers]] is another hub";
 	const [task] = openTasks([{ date: new Date(2026, 11, 1), path: "Daily/12-01.md", content: day }], new Date(2026, 11, 2));
 	expect(checkingTask(day, task!)).toBe(day.replace("- [ ] Call", "- [x] Call"));
-	expect(replacingLine(day, { year: 2025, line: 0, from: "Talked [[✱ career]] again", to: "Met [[✱ Career]]" })).toBe(
-		day.replace("Talked [[✱ career]] again", "Met [[✱ Career]]") + "\n",
-	);
-	expect(replacingLine(day, { year: 2026, line: 0, from: "Talked [[✱ career]] again", to: "x" })).toBeUndefined();
-});
-
-test("a block to move takes the selected lines with the lines nested under them", () => {
-	const text = "☕️ plans\n- [ ] Groceries\n  - oat milk\n  - [ ] eggs\n- Offsite\n\n- [ ] Call mom";
-	const taking = (from: number, to = from) => {
-		const block = blockAt(text, from, to);
-		return block && { moved: block.text, rest: text.slice(0, block.from) + text.slice(block.to) };
-	};
-	const groceries = text.indexOf("Groceries");
-	expect(taking(groceries)).toEqual({ moved: "- [ ] Groceries\n  - oat milk\n  - [ ] eggs", rest: "☕️ plans\n- Offsite\n\n- [ ] Call mom" });
-	const eggs = text.indexOf("eggs");
-	expect(taking(eggs)).toEqual({ moved: "- [ ] eggs", rest: "☕️ plans\n- [ ] Groceries\n  - oat milk\n- Offsite\n\n- [ ] Call mom" });
-	const milkEnd = text.indexOf("oat milk\n") + "oat milk\n".length;
-	expect(taking(3, milkEnd)?.moved).toBe("☕️ plans\n- [ ] Groceries\n  - oat milk\n  - [ ] eggs");
-	expect(taking(text.indexOf("Call mom"))?.rest).toBe("☕️ plans\n- [ ] Groceries\n  - oat milk\n  - [ ] eggs\n- Offsite\n");
-	expect(taking(text.indexOf("\n\n") + 1)).toBeUndefined();
-	expect(blockAt("Only line", 0, 0)).toEqual({ text: "Only line", from: 0, to: 9 });
 });
 
 test("journal lines keep open to-dos with their nested lines, done to-dos, ✱ lines and linking lines", () => {

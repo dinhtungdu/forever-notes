@@ -1,6 +1,6 @@
 // Ports of the year section cases in Markup's ForeverNotesTests.swift, plus today's heading.
 import { expect, test } from "vitest";
-import { addingDayHeading, addingYear, appendingToYear, removingLines, replacingYear, yearHeading, yearSections } from "../src/core/sections.ts";
+import { addingDayHeading, addingYear, replacingYear, yearHeading, yearSections } from "../src/core/sections.ts";
 
 const note = `---
 created: 2025-11-03
@@ -89,26 +89,9 @@ test("a year between two others goes between them", () => {
 	);
 });
 
-test("removing lines takes each once, and only from its year", () => {
-	const month = "# 2026\n\nTop three:\n- Ship\n- Ship\n\n# 2025\n\n- Ship\n";
-	expect(removingLines(month, ["- Ship"], 2026, "years")).toBe("# 2026\n\nTop three:\n- Ship\n\n# 2025\n\n- Ship\n");
-	expect(removingLines(month, ["- Gone"], 2026, "years")).toBeUndefined();
-	expect(removingLines(month, ["- Ship"], 2024, "years")).toBeUndefined();
-});
-
 test("a day's heading is in English and names its weekday", () => {
 	expect(yearHeading(new Date(2026, 11, 11))).toBe("Friday 2026");
 	expect(yearHeading(new Date(2024, 1, 29))).toBe("Thursday 2024");
-});
-
-test("appending to a year adds to its text, or adds the year when the file has none", () => {
-	const today = new Date(2026, 11, 11);
-	expect(appendingToYear("# Friday 2026\n\n- one\n\n# Thursday 2025\n\n- old\n", "- two", today)).toBe(
-		"# Friday 2026\n\n- one\n\n- two\n\n# Thursday 2025\n\n- old\n",
-	);
-	expect(appendingToYear("# Friday 2026\n\n# Thursday 2025\n\n- old\n", "- two", today)).toBe("# Friday 2026\n\n- two\n\n# Thursday 2025\n\n- old\n");
-	// Markup's own result, kept: a year added above the first heading leaves a blank first line.
-	expect(appendingToYear("# Thursday 2025\n\n- old\n", "- new", today)).toBe("\n# Friday 2026\n\n- new\n\n# Thursday 2025\n\n- old\n");
 });
 
 test("today's heading goes above older years, with a blank line to type on", () => {

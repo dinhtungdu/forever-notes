@@ -17,23 +17,19 @@ export function isSameDay(a: Date, b: Date): boolean {
 	return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-const days = (count: number) => (count === 1 ? "1 day" : `${count} days`);
+/** A count of days: "1 day", "12 days". A quarter's rows show it as is. */
+export const dayCount = (count: number) => (count === 1 ? "1 day" : `${count} days`);
 
 /** The line under a month's title. The month we are in says "so far"; a month that has not started has nothing to count. */
 export function monthSummary(count: number, year: number, when: "past" | "current" | "future"): string {
 	if (when === "future") return "Nothing written yet";
-	if (when === "current") return count === 0 ? `No days written in ${year} so far` : `${days(count)} written in ${year} so far`;
-	return count === 0 ? "No days written" : `${days(count)} written`;
-}
-
-/** A quarter row's count, as in the mockup: "12 days". */
-export function quarterCount(count: number): string {
-	return days(count);
+	if (when === "current") return count === 0 ? `No days written in ${year} so far` : `${dayCount(count)} written in ${year} so far`;
+	return count === 0 ? "No days written" : `${dayCount(count)} written`;
 }
 
 /** A Years row's count: "42 days written". */
 export function yearsCount(count: number): string {
-	return count === 0 ? "No days written" : `${days(count)} written`;
+	return count === 0 ? "No days written" : `${dayCount(count)} written`;
 }
 
 /** The small grey line under a candidate: where it came from and why it came up, such as "Dec 11 · ✱ line". */

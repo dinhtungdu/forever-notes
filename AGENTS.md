@@ -68,7 +68,7 @@ export const feature: Feature = {
 - A panel that throws is logged and skipped. The others still draw.
 - An area with no panel for a note is not drawn at all.
 - The marks feature is not an area panel. It uses `plugin.registerEditorExtension`, `plugin.registerMarkdownPostProcessor` and `plugin.addCommand`.
-- Style panels with Obsidian's CSS variables, and check them at phone width (390 px). The stub boxes (`.fn-stub`) in `styles.css` are placeholders: delete a stub and its rule when you replace it.
+- Style panels with Obsidian's CSS variables, and check them at phone width (390 px).
 
 How the areas work, so you know what to expect (`src/areas/`):
 
@@ -115,7 +115,7 @@ Mobile mode cannot show real WebView memory and timing, the Android file system 
 
 ## Android rules that still apply
 
-- **No Node at load time.** Android has neither Node nor Electron, and `manifest.json` has `isDesktopOnly: false`. Do not import `node:*`, `fs`, `path` or `electron` in `src/`. If a desktop-only path needs one, load it lazily inside the function and never on the mobile path. `src/platform.ts` `isMobile()` is the one place that decides which platform runs.
+- **No Node at load time.** Android has neither Node nor Electron, and `manifest.json` has `isDesktopOnly: false`. Do not import `node:*`, `fs`, `path` or `electron` in `src/`. If a desktop-only path needs one, load it lazily inside the function and never on the mobile path. Decide the platform with Obsidian's `Platform` (`Platform.isMobile`, `Platform.isPhone`).
 - **Edit notes with `vault.process`.** Every change to a note is one `vault.process` read-modify-write, so open editors update and a sync from another app cannot be lost in between. Do not `read` then `modify`.
 - Use `app.vault` and `vault.adapter`, Obsidian's `requestUrl`, and Web APIs. Check public Obsidian and CodeMirror APIs before reaching for an internal one, and say so in a comment when you must.
 

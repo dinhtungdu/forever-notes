@@ -63,22 +63,6 @@ function slice(lines: readonly string[], from: number, to: number): [string, ...
 	return [lines[from]!, ...lines.slice(from + 1, to)];
 }
 
-/** The lines moved left by the first line's indent, so the first starts at the margin. */
-export function outdented(lines: readonly string[]): string {
-	const indent = indentOf(lines[0] ?? "");
-	return lines
-		.map((line) => {
-			let dropped = 0;
-			let at = 0;
-			while (at < line.length && dropped < indent && (line[at] === " " || line[at] === "\t")) {
-				dropped += line[at] === "\t" ? 4 : 1;
-				at++;
-			}
-			return line.slice(at);
-		})
-		.join("\n");
-}
-
 /** The to-do's text without its marker. */
 export function taskText(task: OpenTask): string {
 	return task.lines[0].replace(/^\s*[-*+] \[ \] ?/, "");
@@ -148,45 +132,3 @@ export function checkingTask(content: string, task: OpenTask): string | undefine
 	});
 }
 
-/** The file's text without `task` and the lines nested under it. Undefined when the file no longer has the to-do where it was. */
-export function removingTask(content: string, task: OpenTask): string | undefined {
-	return editing(content, task.year, task.line, task.lines, (lines) => {
-		lines.splice(task.line, task.lines.length);
-	});
-}
-
-/** The file's text with one line of `year`'s section, `from`, rewritten as `to`. Undefined when the line changed. */
-export function replacingLine(content: string, edit: { year: number; line: number; from: string; to: string }): string | undefined {
-	return editing(content, edit.year, edit.line, [edit.from], (lines) => {
-		lines[edit.line] = edit.to;
-	});
-}
-
-/**
- * The lines that the selection `from`..`to` touches in one day's text, with the lines nested under them (UTF-16 offsets).
- * `text` is what to write on another day, moved left so the first line starts at the margin. `from` and `to` of the
- * result are what to take out of the day, with one line break. Undefined when the lines are blank.
- */
-export function blockAt(text: string, from: number, to: number): { text: string; from: number; to: number } | undefined {
-	const lines = text.split("\n");
-	const lineAt = (offset: number) => {
-		const clamped = Math.min(Math.max(offset, 0), text.length);
-		let count = 0;
-		for (let index = 0; index < clamped; index++) if (text.charCodeAt(index) === 10) count++;
-		return count;
-	};
-	const first = lineAt(from);
-	const last = to > from ? lineAt(to - 1) : first;
-	let end = first + 1;
-	for (let line = first; line <= last; line++) end = Math.max(end, blockEnd(lines, line));
-	const block = lines.slice(first, end);
-	if (!block.some((line) => trimSpaces(line) !== "")) return undefined;
-	let start = lines.slice(0, first).reduce((sum, line) => sum + line.length + 1, 0);
-	let length = block.reduce((sum, line) => sum + line.length + 1, -1);
-	if (end < lines.length) length += 1;
-	else if (first > 0) {
-		start -= 1;
-		length += 1;
-	}
-	return { text: outdented(block), from: start, to: start + length };
-}

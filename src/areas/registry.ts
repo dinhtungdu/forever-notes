@@ -57,7 +57,6 @@ export class AreaRegistry {
 		this.mounts.add(entry);
 		draw();
 		return {
-			refresh: draw,
 			destroy: () => {
 				this.mounts.delete(entry);
 				clear();

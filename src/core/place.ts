@@ -1,7 +1,7 @@
 // Where a note sits in the Forever Notes journal, read from its path alone. A port of Markup's `JournalPlace.swift`.
 // The journal is `✱ Home.md`, `✱ Years.md`, `✱ Q1.md` to `✱ Q4.md` and `✱ January.md` to `✱ December.md` at the vault
 // root, and the day files `Daily/MM-DD.md`. Notes never hold this navigation: the plugin draws it.
-import { charCount, swiftInt, trimSpaces } from "./text.ts";
+import { charCount, swiftInt } from "./text.ts";
 
 export type Place =
 	| { readonly kind: "home" }
@@ -50,22 +50,6 @@ export function placeFromPath(path: string): Place | undefined {
 	}
 	const index = MONTH_NAMES.indexOf(name as (typeof MONTH_NAMES)[number]);
 	return index >= 0 ? month(index + 1) : undefined;
-}
-
-/**
- * A place as a person names it: `December`, `✱ December`, `q4`, `Years`, `Home`, `12-02`, `2026-12-02` or
- * `Daily/12-02.md`. Undefined for anything else.
- */
-export function placeFromName(input: string): Place | undefined {
-	let name = trimSpaces(input);
-	if (name.startsWith("✱")) name = trimSpaces(name.slice(1));
-	if (name.toLowerCase().endsWith(".md")) name = name.slice(0, -3);
-	if (name.startsWith("Daily/")) name = name.slice("Daily/".length);
-	if (/^\d{4}-\d{2}-\d{2}$/.test(name)) name = name.slice(5);
-	if (/^\d{2}-\d{2}$/.test(name)) return placeFromPath(`Daily/${name}.md`);
-	const chars = [...name];
-	const titled = (chars[0] ?? "").toUpperCase() + chars.slice(1).join("").toLowerCase();
-	return placeFromPath(`✱ ${chars.length === 2 ? name.toUpperCase() : titled}.md`);
 }
 
 /** The vault path of the place's note. */

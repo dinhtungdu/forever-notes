@@ -5,7 +5,7 @@ import type { Component } from "obsidian";
 import { dayDate, MONTH_NAMES, placeDays, placeChildren, placeName, placePath, type Candidate, type DayPlace, type Place } from "../../core/index.ts";
 import type ForeverNotesPlugin from "../../main.ts";
 import type { Feature } from "../types.ts";
-import { candidateSource, isLater, isSameDay, linkParts, mondayIndex, monthSummary, quarterCount, yearsCount } from "./model.ts";
+import { candidateSource, isLater, isSameDay, linkParts, mondayIndex, monthSummary, dayCount, yearsCount } from "./model.ts";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -82,7 +82,7 @@ function quarter(plugin: ForeverNotesPlugin, page: HTMLElement, place: Place, ye
 		row.createSpan({ cls: "fn-period-name", text: child.kind === "month" ? MONTH_NAMES[child.month - 1] : placeName(child) });
 		const strip = row.createSpan({ cls: "fn-period-strip" });
 		for (const day of days) dayMark(strip, day, year, today, written);
-		row.createSpan({ cls: "fn-period-count", text: quarterCount(days.filter((day) => written.has(placePath(day))).length) });
+		row.createSpan({ cls: "fn-period-count", text: dayCount(days.filter((day) => written.has(placePath(day))).length) });
 		row.onclick = () => void plugin.journal.openPlace(child);
 	}
 }

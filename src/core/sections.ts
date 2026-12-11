@@ -93,25 +93,6 @@ export function replacingYear(content: string, year: number, body: string, headi
 	return lines.join("\n");
 }
 
-/**
- * The file without `remove` in one year's text, each line once, matching whole lines with outer spaces ignored.
- * Undefined when that year holds none of them.
- */
-export function removingLines(content: string, remove: readonly string[], year: number, headings: YearHeadings): string | undefined {
-	const body = yearSection(content, year, headings)?.body;
-	if (body === undefined) return undefined;
-	const kept = body.split("\n");
-	let removed = false;
-	for (const line of remove) {
-		const wanted = trimSpaces(line);
-		const at = wanted === "" ? -1 : kept.findIndex((candidate) => trimSpaces(candidate) === wanted);
-		if (at < 0) continue;
-		kept.splice(at, 1);
-		removed = true;
-	}
-	return removed ? replacingYear(content, year, kept.join("\n"), headings) : undefined;
-}
-
 /** Where a new year goes: at the first older year's heading, else at the end of the last year, else at the end of the file. */
 function newYearLine(lines: readonly string[], year: number, headings: YearHeadings): number {
 	const years = lines.flatMap((line, index) => {
@@ -145,14 +126,6 @@ export function addingYear(content: string, add: { year: number; title?: string;
 /** A day's year heading without the `#`, always in English because it is the file format: `Friday 2026`. Local time. */
 export function yearHeading(date: Date): string {
 	return `${WEEKDAYS[date.getDay()]} ${String(date.getFullYear()).padStart(4, "0")}`;
-}
-
-/** The day file with `text` added to the end of the year of `date`, or with that year's section added when it has none. */
-export function appendingToYear(content: string, text: string, date: Date): string {
-	const year = date.getFullYear();
-	const body = yearSection(content, year, "days")?.body;
-	const updated = body === undefined ? undefined : replacingYear(content, year, body === "" ? text : `${body}\n\n${text}`, "days");
-	return updated ?? addingYear(content, { year, title: yearHeading(date), body: text, headings: "days" });
 }
 
 /**

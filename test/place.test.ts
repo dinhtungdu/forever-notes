@@ -1,6 +1,6 @@
 // Ports of the journal place cases in Markup's ForeverNotesTests.swift, plus the cases a wrong port would get wrong.
 import { expect, test } from "vitest";
-import { childAround, dayDate, placeFromName, placeFromPath, placeName, placeNext, placePath, placePrevious, placeTitle, placeTrail, placeParent, type Place } from "../src/core/place.ts";
+import { childAround, dayDate, placeFromPath, placeName, placeNext, placePath, placePrevious, placeTitle, placeTrail, placeParent, type Place } from "../src/core/place.ts";
 
 const day = (month: number, d: number): Place => ({ kind: "day", month, day: d });
 const month = (n: number): Place => ({ kind: "month", month: n });
@@ -18,18 +18,6 @@ test("journal places come from file names only", () => {
 		expect(placeFromPath(path), path).toBeUndefined();
 	}
 	for (const place of [home, years, quarter(2), month(4), day(7, 4)]) expect(placeFromPath(placePath(place))).toEqual(place);
-});
-
-test("places by name", () => {
-	expect(placeFromName("December")).toEqual(month(12));
-	expect(placeFromName("✱ december.md")).toEqual(month(12));
-	expect(placeFromName("q4")).toEqual(quarter(4));
-	expect(placeFromName("Years")).toEqual(years);
-	expect(placeFromName("12-02")).toEqual(day(12, 2));
-	expect(placeFromName("2025-12-02")).toEqual(day(12, 2));
-	expect(placeFromName("Daily/02-29.md")).toEqual(day(2, 29));
-	expect(placeFromName("13-01")).toBeUndefined();
-	expect(placeFromName("Launch")).toBeUndefined();
 });
 
 test("titles and names", () => {

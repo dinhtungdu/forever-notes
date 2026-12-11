@@ -32,8 +32,6 @@ export interface Panel {
 
 /** One place on screen that shows the panels of an area. */
 export interface Mount {
-	/** Draws the panels again. */
-	refresh(): void;
 	/** Removes the panels and unloads their components. */
 	destroy(): void;
 }

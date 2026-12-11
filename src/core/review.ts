@@ -18,11 +18,6 @@ export interface Candidate {
 	readonly source: Place;
 }
 
-/** A stable id for a candidate, as Markup builds it: the source path and the text. */
-export function candidateId(candidate: Candidate): string {
-	return `${placePath(candidate.source)}|${candidate.text}`;
-}
-
 /** Where Keep writes in this year's section: under `Top three:` in a month, under `#### Review` in a quarter, at the end elsewhere. */
 export function keepLabel(place: Place): string | undefined {
 	return place.kind === "month" ? "Top three:" : place.kind === "quarter" ? "#### Review" : undefined;
