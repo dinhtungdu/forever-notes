@@ -89,7 +89,7 @@
 .fn-day-task-text { flex: 1; min-width: 0; color: var(--text-normal); overflow-wrap: anywhere; }
 .fn-day-when { flex: none; color: var(--text-muted); font-size: var(--font-ui-smaller); }
 
-.fn-day-tomorrow { margin-top: var(--size-4-4); border-top: 1px solid var(--background-modifier-border); border-radius: 0; cursor: var(--cursor); }
+.fn-day-tomorrow { margin-top: var(--size-4-4); border-top: 1px solid var(--background-modifier-border); cursor: var(--cursor); }
 /* Tomorrow is read-only: a tap anywhere opens its note, so checkboxes and links inside do not react. */
 .fn-day-tomorrow-body { color: var(--text-muted); pointer-events: none; }
 .fn-day-tomorrow-body > :first-child { margin-top: 0; }

@@ -258,7 +258,9 @@ export default async function (obs, t) {
 			}
 		}
 		await open("✱ December.md");
-		t.check((await showing("Shipped the Forever Notes build")) && !(await showing("Walk every morning")), "December: 2025 is not folded");
+		await scroll("bottom");
+		t.check((await showing("Shipped the Forever Notes build")) && (await showing("2025")) && !(await showing("Walk every morning")), "December: 2025 is not folded");
+		await obs.screenshot(`day-month-folded-${device}`);
 
 		await open("Daily/12-11.md");
 		await obs.eval(`(() => {
