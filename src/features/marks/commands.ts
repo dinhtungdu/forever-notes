@@ -13,8 +13,12 @@ export function applyMark(editor: Editor, mark: JournalMark): void {
 	if (!selection) return;
 	const anchor = editor.posToOffset(selection.anchor);
 	const head = editor.posToOffset(selection.head);
-	const edit = markLines(editor.getValue(), Math.min(anchor, head), Math.max(anchor, head), mark);
-	editor.transaction({ changes: [{ from: editor.offsetToPos(edit.from), to: editor.offsetToPos(edit.to), text: edit.insert }] });
+	const source = editor.getValue();
+	const edit = markLines(source, Math.min(anchor, head), Math.max(anchor, head), mark);
+	// Typed input as far as other extensions know, so a mark can be the first input that writes today's heading.
+	editor.transaction({ changes: [{ from: editor.offsetToPos(edit.from), to: editor.offsetToPos(edit.to), text: edit.insert }] }, "input.mark");
+	// Today's heading took the change in and placed the caret itself.
+	if (editor.getValue() !== source.slice(0, edit.from) + edit.insert + source.slice(edit.to)) return;
 	// The transaction reads a selection against the old text, so set it after the change. One line: the core says where the caret goes.
 	// Several lines: keep them selected, so the same command can take the mark off again.
 	const end = edit.from + edit.insert.length - (edit.insert.endsWith("\n") ? 1 : 0);

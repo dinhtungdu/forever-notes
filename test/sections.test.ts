@@ -1,6 +1,6 @@
 // Ports of the year section cases in Markup's ForeverNotesTests.swift, plus today's heading.
 import { expect, test } from "vitest";
-import { addingDayHeading, addingYear, replacingYear, yearHeading, yearSections } from "../src/core/sections.ts";
+import { addingYear, missingDayHeading, replacingYear, yearHeading, yearSections } from "../src/core/sections.ts";
 
 const note = `---
 created: 2025-11-03
@@ -94,22 +94,26 @@ test("a day's heading is in English and names its weekday", () => {
 	expect(yearHeading(new Date(2024, 1, 29))).toBe("Thursday 2024");
 });
 
-test("today's heading goes above older years, with a blank line to type on", () => {
+test("today's heading is written with the first text, above older years", () => {
 	const today = new Date(2026, 11, 20);
-	const added = addingDayHeading("# Sunday 2025\n\n- old\n\n# Friday 2024\n\n- older\n", today);
-	expect(added.content).toBe("# Sunday 2026\n\n\n\n# Sunday 2025\n\n- old\n\n# Friday 2024\n\n- older\n");
-	expect(added.heading).toBe(0);
-	expect(added.added).toBe(true);
-	// An empty heading is not a day written.
-	expect(yearSections(added.content, "days")[0]).toEqual({ year: 2026, heading: "Sunday 2026", body: "" });
+	/** The file after typing `text` where the heading is missing, or undefined when the file has it. */
+	const typing = (content: string, text: string) => {
+		const slot = missingDayHeading(content, today);
+		return slot && content.slice(0, slot.from) + slot.before + text + slot.after + content.slice(slot.to);
+	};
+	const older = "# Sunday 2025\n\n- old\n\n# Friday 2024\n\n- older\n";
+	expect(missingDayHeading(older, today)).toMatchObject({ from: 0, to: 0 });
+	expect(typing(older, "- new")).toBe("# Sunday 2026\n\n- new\n\n# Sunday 2025\n\n- old\n\n# Friday 2024\n\n- older\n");
+	expect(yearSections(typing(older, "- new")!, "days")[0]).toEqual({ year: 2026, heading: "Sunday 2026", body: "- new" });
 
-	expect(addingDayHeading("", today)).toEqual({ content: "# Sunday 2026\n\n", heading: 0, added: true });
-	const front = addingDayHeading("---\ntags: x\n---\n# Sunday 2025\n- old", today);
-	expect(front.content).toBe("---\ntags: x\n---\n\n# Sunday 2026\n\n\n\n# Sunday 2025\n- old");
-	expect(front.heading).toBe(4);
-	// Only newer years in the file: the new one goes after them.
-	expect(addingDayHeading("# Monday 2027\n\n- later\n", today).content).toBe("# Monday 2027\n\n- later\n\n# Sunday 2026\n\n");
+	expect(typing("", "x")).toBe("# Sunday 2026\n\nx");
+	// Blank lines before the older year are replaced, and the editor waits at the older heading.
+	const front = "---\ntags: x\n---\n\n\n# Sunday 2025\n- old";
+	expect(missingDayHeading(front, today)).toMatchObject({ from: 16, to: 18 });
+	expect(typing(front, "x")).toBe("---\ntags: x\n---\n\n# Sunday 2026\n\nx\n\n# Sunday 2025\n- old");
+	// Only newer years, or text with no year: the new year goes after them, and the editor waits at the end.
+	expect(typing("# Monday 2027\n\n- later\n", "x")).toBe("# Monday 2027\n\n- later\n\n# Sunday 2026\n\nx");
+	expect(missingDayHeading("- loose\n", today)).toMatchObject({ from: 7, to: 8 });
 
-	const present = "# Sunday 2025\n\n# Sunday 2026\n\n- typed\n";
-	expect(addingDayHeading(present, today)).toEqual({ content: present, heading: 2, added: false });
+	expect(missingDayHeading("# Sunday 2025\n\n# Sunday 2026\n\n- typed\n", today)).toBeUndefined();
 });

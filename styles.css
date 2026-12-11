@@ -117,6 +117,17 @@
 .fn-day-tomorrow-body > :last-child { margin-bottom: 0; }
 .fn-day-empty { color: var(--text-faint); font-size: var(--font-ui-small); }
 
+/* Where today's heading goes, until the first keystroke writes it. */
+.fn-day-placeholder { padding-top: var(--p-spacing); cursor: text; }
+.fn-day-placeholder-title { font-family: var(--h1-font); font-size: var(--h1-size); font-weight: var(--h1-weight); line-height: var(--h1-line-height); color: var(--text-faint); }
+.fn-day-placeholder-hint { margin-bottom: var(--p-spacing); font-family: var(--font-interface); font-size: var(--font-ui-small); color: var(--text-faint); }
+/* While the cursor waits at the start of an older year's heading, that line keeps its look and the placeholder shows the caret. */
+.cm-line.fn-day-waiting { caret-color: transparent; }
+.cm-line.fn-day-waiting .cm-formatting-header { display: none; }
+.fn-day-placeholder-caret { display: none; width: 2px; height: 1.2em; margin-right: var(--size-2-2); vertical-align: -0.25em; background: var(--text-accent); animation: fn-day-caret 1.1s steps(1) infinite; }
+.cm-focused .fn-day-placeholder-caret { display: inline-block; }
+@keyframes fn-day-caret { 50% { opacity: 0; } }
+
 /* marks: the Forever Notes marks (src/features/marks). A mark is a box 0.8em wide (Markup's `markSize`) cut out of one color with a
    CSS mask, so it follows the theme and stays sharp at any size. All marks are centered on the list bullet's own center. */
 body {

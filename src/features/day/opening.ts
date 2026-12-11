@@ -1,8 +1,9 @@
-// What happens when a journal note opens: today's day file gets its `# Friday 2026` heading with the cursor under it,
-// and the sections of earlier years start folded, so this year is open and older ones show only their heading.
+// What happens when a journal note opens: the sections of earlier years start folded, so this year is open and older
+// ones show only their heading. In today's file without its heading, the cursor waits where the heading goes (see
+// heading.ts). Opening never writes.
 import { MarkdownView, type TFile } from "obsidian";
 import type ForeverNotesPlugin from "../../main.ts";
-import { dayOf, samePlace } from "../../core/index.ts";
+import { dayOf, missingDayHeading, samePlace } from "../../core/index.ts";
 import { foldingEarlierYears, type FoldInfo } from "./rules.ts";
 
 /**
@@ -31,28 +32,14 @@ export function handleOpening(plugin: ForeverNotesPlugin): void {
 		if (!place || place.kind === "home") return;
 
 		const now = clock.now();
-		let cursor: number | undefined;
-		if (place.kind === "day" && samePlace(place, dayOf(now))) {
-			const { heading, added } = await journal.addDayHeading(file, now);
-			if (added) {
-				await caughtUp(view, file);
-				cursor = heading + 2;
-			}
-		}
-		if (view.file !== file) return;
-
 		const mode = view.currentMode as unknown as FoldingMode;
 		mode.applyFoldInfo?.(foldingEarlierYears(view.getViewData(), place.kind === "day" ? "days" : "years", now.getFullYear(), mode.getFoldInfo?.()));
-		if (cursor !== undefined && view.getMode() === "source") {
-			view.editor.setCursor({ line: cursor, ch: 0 });
+		const live = view.getMode() === "source" && (view.getState() as { source?: boolean }).source !== true;
+		const slot = live && place.kind === "day" && samePlace(place, dayOf(now)) ? missingDayHeading(view.getViewData(), now) : undefined;
+		if (slot) {
+			view.editor.setCursor(view.editor.offsetToPos(slot.to));
 			view.editor.focus();
 		}
-	}
-
-	/** `vault.process` updates an open view a moment after it writes. Waits, up to a second, until the view shows the file's new text. */
-	async function caughtUp(view: MarkdownView, file: TFile) {
-		const content = await app.vault.cachedRead(file);
-		for (let tries = 0; tries < 20 && view.getViewData() !== content; tries++) await new Promise((resolve) => window.setTimeout(resolve, 50));
 	}
 
 	const run = (file: TFile | null) => onOpen(file).catch((error) => console.error("[forever-notes] opening a journal note failed", error));

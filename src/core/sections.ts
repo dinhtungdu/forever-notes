@@ -1,5 +1,5 @@
 // Year sections of journal files. A port of the section rules in Markup's `ForeverNotes.swift` and of `yearHeading` and
-// `appendingToYear` in `ShortcutNotes.swift`.
+// `yearHeading` in `ShortcutNotes.swift`.
 // A day file (`Daily/MM-DD.md`) holds one `# <Weekday> <YYYY>` section per year, newest first. A month, quarter or Years
 // note holds one `# <YYYY>` section per year. Year headings are level 1 only. A `##` or deeper heading is the year's own
 // text, and any other level 1 heading ends the year before it.
@@ -128,27 +128,35 @@ export function yearHeading(date: Date): string {
 	return `${WEEKDAYS[date.getDay()]} ${String(date.getFullYear()).padStart(4, "0")}`;
 }
 
+/** Where today's heading goes in a day file that has none, and what goes around the first text typed under it. */
+export interface DayHeadingSlot {
+	/** The text from `from` to `to` (blank lines, or nothing) is replaced. `to` is also where the editor waits for input. */
+	readonly from: number;
+	readonly to: number;
+	/** What goes before and after the typed text: the change is `before + text + after`. */
+	readonly before: string;
+	readonly after: string;
+}
+
 /**
- * The day file with the year heading of `date`, such as `# Friday 2026`, added where Markup adds a year: above the older
- * years, or after the newer ones when none is older. Unlike Markup, which adds the heading only once you type, this adds
- * an empty one so the editor has a line to type under: the heading, a blank line, the line to type on (`heading + 2`) and,
- * when a year follows, a blank line before it. `heading` is the line of the year's heading, added or not.
+ * Where the year heading of `date`, such as `# Friday 2026`, goes in a day file without it, as Markup adds it once you
+ * type: above the older years, or after the newer ones when none is older. The heading, a blank line, then the text, and
+ * a blank line before the next year. Undefined when the file already has the heading.
  */
-export function addingDayHeading(content: string, date: Date): { content: string; heading: number; added: boolean } {
+export function missingDayHeading(content: string, date: Date): DayHeadingSlot | undefined {
 	const year = date.getFullYear();
 	const lines = content.split("\n");
-	const present = lines.findIndex((line) => yearInHeading(line, "days") === year);
-	if (present >= 0) return { content, heading: present, added: false };
+	if (lines.some((line) => yearInHeading(line, "days") === year)) return undefined;
 	const heading = `# ${yearHeading(date)}`;
+	const offset = (line: number) => lines.slice(0, line).reduce((sum, text) => sum + text.length + 1, 0);
 	const at = newYearLine(lines, year, "days");
 	if (at >= lines.length) {
-		while (lines.length && trimSpaces(lines.at(-1)!) === "") lines.pop();
-		const before = lines.length ? [...lines, ""] : [];
-		return { content: [...before, heading, "", ""].join("\n"), heading: before.length, added: true };
+		let keep = lines.length;
+		while (keep > 0 && trimSpaces(lines[keep - 1]!) === "") keep--;
+		const from = Math.max(0, offset(keep) - 1);
+		return { from, to: content.length, before: `${keep > 0 ? "\n\n" : ""}${heading}\n\n`, after: "" };
 	}
 	let start = at;
 	while (start > 0 && trimSpaces(lines[start - 1]!) === "") start--;
-	const before = start > 0 ? [""] : [];
-	lines.splice(start, at - start, ...before, heading, "", "", "");
-	return { content: lines.join("\n"), heading: start + before.length, added: true };
+	return { from: offset(start), to: offset(at), before: `${start > 0 ? "\n" : ""}${heading}\n\n`, after: "\n\n" };
 }

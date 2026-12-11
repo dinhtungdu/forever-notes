@@ -222,24 +222,32 @@ export default async function (obs, t) {
 		}
 	});
 
-	await t.step(`${device}: opening today's file adds its heading once, above older years, with the cursor under it`, async () => {
+	// Today's heading is written with the first input, as Markup does it. Until then live preview shows where it goes.
+	const PLACEHOLDER = `[...app.workspace.getLeavesOfType('markdown')[0].view.contentEl.querySelectorAll('.fn-day-placeholder')].find((el) => el.getBoundingClientRect().height > 0)`;
+	const placeholder = () => obs.eval(`(() => { const el = ${PLACEHOLDER}; return el ? el.innerText.trim() : null; })()`);
+	const editorText = () => obs.eval(`app.workspace.getLeavesOfType('markdown')[0].view.editor.getValue()`);
+	/** Types as the keyboard does, into the focused editor. */
+	const type = (text) => obs.cdp("Input.insertText", { text }).then(() => sleep(400));
+	// Obsidian saves an editor's text about two seconds after a change.
+	const SAVED = 2500;
+
+	await t.step(`${device}: opening today's file without its heading writes nothing, and shows where the heading goes`, async () => {
 		const path = "Daily/12-13.md";
 		const before = await read(path);
-		const others = { "Daily/12-11.md": await read("Daily/12-11.md"), "Daily/12-12.md": await read("Daily/12-12.md") };
 		try {
 			await setClock("2026-12-13T09:00:00");
 			await open(path);
-			const expected = `# Sunday 2026\n\n\n\n${before}`;
-			const after = await until(`app.vault.read(app.vault.getFileByPath(${json(path)})).then((c) => c.startsWith('# Sunday 2026') && c)`);
-			t.check(after === expected, `after opening: ${json(after)}`);
-			const cursor = await obs.eval(`(() => { const e = app.workspace.activeEditor.editor; return { line: e.getCursor().line, focused: e.hasFocus(), text: e.getValue() }; })()`);
-			t.check(cursor.line === 2 && cursor.text === expected, `cursor: ${json(cursor)}`);
-			t.check(!(await showing("Slept badly")) && (await showing("Saturday 2025")), "2025 is not folded under the new heading");
+			t.check((await placeholder()) === "Sunday 2026\nStart typing to write today", `placeholder: ${json(await placeholder())}`);
+			const cursor = await obs.eval(`(() => { const e = app.workspace.activeEditor.editor; return { at: e.posToOffset(e.getCursor()), focused: e.hasFocus() }; })()`);
+			t.check(cursor.at === 0 && cursor.focused, `the cursor does not wait where the heading goes: ${json(cursor)}`);
+			await scroll("top");
+			await obs.screenshot(`day-heading-placeholder-${device}`);
+			await open(path, "preview");
+			t.check((await placeholder()) === null, "reading view shows the placeholder");
 			await open("Daily/12-12.md");
 			await open(path);
-			await open(path, "preview");
-			t.check((await read(path)) === expected, `opened again: ${json(await read(path))}`);
-			for (const [other, content] of Object.entries(others)) t.check((await read(other)) === content, `${other} changed`);
+			await sleep(SAVED);
+			t.check((await read(path)) === before, `opening changed the file: ${json(await read(path))}`);
 		} finally {
 			await obs.eval(`(() => { app.workspace.detachLeavesOfType('markdown'); return true; })()`);
 			await setClock("2026-12-11T12:00:00");
@@ -247,21 +255,125 @@ export default async function (obs, t) {
 		}
 	});
 
-	await t.step(`${device}: a today file Daily notes just made empty gets its heading and the cursor`, async () => {
+	await t.step(`${device}: a today file Daily notes just made empty stays empty`, async () => {
 		const path = "Daily/10-30.md";
 		try {
 			await setClock("2026-10-30T08:00:00");
 			// What Obsidian's Daily notes plugin does: create the empty file, then open it.
 			await obs.eval(`(async () => { const file = await app.vault.create(${json(path)}, ''); await app.workspace.getLeaf(false).openFile(file); return true; })()`);
-			const after = await until(`app.vault.read(app.vault.getFileByPath(${json(path)})).then((c) => c !== '' && c)`);
-			await sleep(800);
-			t.check((await read(path)) === "# Friday 2026\n\n", `content: ${json(await read(path))}`);
-			t.check(after === "# Friday 2026\n\n", `first write: ${json(after)}`);
-			const cursor = await obs.eval(`app.workspace.activeEditor.editor.getCursor().line`);
-			t.check(cursor === 2, `cursor on line ${cursor}`);
+			await sleep(1200);
+			t.check((await placeholder()) === "Friday 2026\nStart typing to write today", `placeholder: ${json(await placeholder())}`);
+			await sleep(SAVED);
+			t.check((await read(path)) === "", `content: ${json(await read(path))}`);
 		} finally {
 			await obs.eval(`(async () => { app.workspace.detachLeavesOfType('markdown'); await app.vault.delete(app.vault.getFileByPath(${json(path)})); return true; })()`);
 			await setClock("2026-12-11T12:00:00");
+		}
+	});
+
+	// A plugin that loads finds today's note already open, as at app start. Its clock is the real one then, so this uses the real today.
+	await t.step(`${device}: loading the plugin with today's note open writes nothing, empty or with only older years`, async () => {
+		const path = await obs.eval(`(() => { const d = new Date(); return 'Daily/' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.md'; })()`);
+		const original = await read(path);
+		try {
+			for (const content of ["", "# Thursday 2025\n\n- older\n"]) {
+				await obs.eval(`(async () => {
+					const file = app.vault.getFileByPath(${json(path)}) ?? (await app.vault.create(${json(path)}, ''));
+					await app.vault.modify(file, ${json(content)});
+					await app.workspace.getLeaf(false).openFile(file);
+					await new Promise((r) => setTimeout(r, 800));
+					await app.plugins.disablePlugin('forever-notes');
+					await app.plugins.enablePlugin('forever-notes');
+					await new Promise((r) => setTimeout(r, ${SAVED + 1000}));
+					return true;
+				})()`);
+				t.check((await read(path)) === content, `${path} after loading: ${json(await read(path))}`);
+				t.check((await obs.eval(`!!(${PLACEHOLDER})`)) === true, `${path}: no placeholder after loading`);
+			}
+		} finally {
+			await obs.eval(`(() => { app.workspace.detachLeavesOfType('markdown'); ${PLUGIN}.test.clock.set("2026-12-11T12:00:00"); return true; })()`);
+			if (original === null) await obs.eval(`app.vault.delete(app.vault.getFileByPath(${json(path)})).then(() => true)`);
+			else await restore(path, original);
+		}
+	});
+
+	await t.step(`${device}: the first keystroke writes the heading with it, and one undo takes both back`, async () => {
+		const path = "Daily/12-13.md";
+		const before = await read(path);
+		try {
+			await setClock("2026-12-13T09:00:00");
+			await open(path);
+			await type("x");
+			t.check((await editorText()) === `# Sunday 2026\n\nx\n\n${before}`, `after one key: ${json(await editorText())}`);
+			t.check((await placeholder()) === null, "the placeholder stays after the heading is written");
+			await obs.eval(`(app.workspace.activeEditor.editor.undo(), true)`);
+			await sleep(300);
+			t.check((await editorText()) === before, `after one undo: ${json(await editorText())}`);
+			await sleep(SAVED);
+			t.check((await read(path)) === before, `the file after undo: ${json(await read(path))}`);
+
+			// A mark command is a first input too.
+			await obs.eval(`(app.workspace.activeEditor.editor.setCursor({ line: 0, ch: 0 }), app.commands.executeCommandById('forever-notes:mark-task'))`);
+			await sleep(300);
+			t.check((await editorText()) === `# Sunday 2026\n\n- [ ] \n\n${before}`, `after the task mark: ${json(await editorText())}`);
+			await obs.eval(`(app.workspace.activeEditor.editor.undo(), true)`);
+			await sleep(300);
+			t.check((await editorText()) === before, `after undoing the mark: ${json(await editorText())}`);
+
+			// Typing in an older year's text writes no heading.
+			const end = before.indexOf("too much screen time") + "too much screen time".length;
+			await obs.eval(`(app.workspace.activeEditor.editor.cm.dispatch({ changes: { from: ${end}, insert: "!" }, userEvent: "input.type" }), true)`);
+			await sleep(300);
+			t.check((await editorText()) === before.slice(0, end) + "!" + before.slice(end), `typing in 2025: ${json(await editorText())}`);
+			await obs.eval(`(app.workspace.activeEditor.editor.undo(), true)`);
+
+			await open(path);
+			await type("Coffee");
+			await scroll("top");
+			await obs.screenshot(`day-heading-typed-${device}`);
+		} finally {
+			await obs.eval(`(() => { app.workspace.detachLeavesOfType('markdown'); return true; })()`);
+			await setClock("2026-12-11T12:00:00");
+			await restore(path, before);
+		}
+	});
+
+	await t.step(`${device}: a heading from outside takes the placeholder away, and two panes write one heading`, async () => {
+		const path = "Daily/12-13.md";
+		const before = await read(path);
+		const headings = (text) => text.split("# Sunday 2026").length - 1;
+		try {
+			await setClock("2026-12-13T09:00:00");
+			await open(path);
+			t.check((await placeholder()) !== null, "no placeholder");
+			// What a sync from Markup on the Mac does.
+			await obs.eval(`app.vault.process(app.vault.getFileByPath(${json(path)}), (c) => '# Sunday 2026\\n\\n- from the Mac\\n\\n' + c).then(() => true)`);
+			const gone = await until(`!(${PLACEHOLDER}) && app.workspace.activeEditor.editor.getValue().includes('from the Mac')`);
+			t.check(gone, "the placeholder stays after the heading arrived");
+			await type("y");
+			await sleep(SAVED);
+			t.check(headings(await read(path)) === 1, `after the sync and a key: ${json(await read(path))}`);
+			await restore(path, before);
+
+			await obs.eval(`(async () => {
+				const second = app.workspace.getLeaf('split');
+				await second.openFile(app.vault.getFileByPath(${json(path)}));
+				await new Promise((r) => setTimeout(r, 1000));
+				const first = app.workspace.getLeavesOfType('markdown')[0];
+				app.workspace.setActiveLeaf(first, { focus: true });
+				first.view.editor.setCursor({ line: 0, ch: 0 });
+				first.view.editor.focus();
+				return true;
+			})()`);
+			await type("z");
+			await sleep(SAVED);
+			const texts = await obs.eval(`app.workspace.getLeavesOfType('markdown').map((leaf) => leaf.view.editor.getValue())`);
+			t.check(texts.length === 2 && texts.every((text) => text === `# Sunday 2026\n\nz\n\n${before}`), `two panes: ${json(texts)}`);
+			t.check(headings(await read(path)) === 1, `the file: ${json(await read(path))}`);
+		} finally {
+			await obs.eval(`(() => { app.workspace.detachLeavesOfType('markdown'); return true; })()`);
+			await setClock("2026-12-11T12:00:00");
+			await restore(path, before);
 		}
 	});
 

@@ -1,5 +1,5 @@
 // The journal adapter, `plugin.journal`, against the fixture vault on Friday 2026-12-11: days written, open tasks,
-// ticking a task, today's heading, review and Keep. Every note this scenario writes is put back at the end of its step.
+// ticking a task, review and Keep. Every note this scenario writes is put back at the end of its step.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repo } from "../scripts/lib/obsidian.mjs";
@@ -72,32 +72,6 @@ export default async function (obs, t) {
 		} finally {
 			await obs.eval(`(() => { window.__fnStop(); return true; })()`);
 			await restore(task.path, before);
-		}
-	});
-
-	await t.step(`${device}: today's heading goes above older years, in the open editor too`, async () => {
-		const path = "Daily/12-13.md";
-		const before = await read(path);
-		try {
-			// The clock stays on Dec 11, so the day feature leaves Dec 13 alone when it opens, and the heading is added here.
-			await obs.eval(`(async () => {
-				await app.workspace.getLeaf(false).openFile(app.vault.getFileByPath(${JSON.stringify(path)}));
-				return true;
-			})()`);
-			const sunday = "new Date('2026-12-13T09:00:00')";
-			const result = await obs.eval(`${J}.addDayHeading(app.vault.getFileByPath(${JSON.stringify(path)}), ${sunday})`);
-			const after = await read(path);
-			t.check(result.added === true && result.heading === 0, JSON.stringify(result));
-			t.check(after === `# Sunday 2026\n\n\n\n${before}`, JSON.stringify(after));
-			const editor = await obs.eval(`(async () => { await (${sleep})(300); return app.workspace.activeEditor.editor.getValue(); })()`);
-			t.check(editor === after, `the editor shows: ${JSON.stringify(editor)}`);
-			const again = await obs.eval(`${J}.addDayHeading(app.vault.getFileByPath(${JSON.stringify(path)}), ${sunday})`);
-			t.check(again.added === false && again.heading === 0 && (await read(path)) === after, "a second call changes nothing");
-			const counted = await obs.eval(`(async () => { await (${sleep})(500); return ${J}.daysWritten(2026).has(${JSON.stringify(path)}); })()`);
-			t.check(counted === false, "an empty heading is not a day written");
-		} finally {
-			await obs.eval(`(() => { app.workspace.detachLeavesOfType('markdown'); return true; })()`);
-			await restore(path, before);
 		}
 	});
 

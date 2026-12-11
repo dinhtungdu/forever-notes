@@ -4,7 +4,6 @@
 import { getAllTags, TFile, type App, type CachedMetadata, type EventRef } from "obsidian";
 import type { Clock } from "../clock.ts";
 import {
-	addingDayHeading,
 	candidatesFromDays,
 	candidatesFromKept,
 	checkingTask,
@@ -56,11 +55,6 @@ export interface JournalVault {
 	checkTask(task: OpenTask): Promise<boolean>;
 	/** A day's section for one year, such as tomorrow's, or undefined when the file or the section is missing. */
 	daySection(day: DayPlace, year: number): Promise<YearSection | undefined>;
-	/**
-	 * Adds the heading of `date` (default today), such as `# Friday 2026`, to a day file when it is missing, above the
-	 * older years. Returns the heading's line. After a new heading, the line to type on is `heading + 2`.
-	 */
-	addDayHeading(file: TFile, date?: Date): Promise<{ heading: number; added: boolean }>;
 	/**
 	 * What a month, quarter or Years can keep in `year`: a month's ✱ lines, done to-dos and lines linking a hub or an
 	 * active project; a quarter's months' or the years' quarters' kept lines. Empty for other places.
@@ -187,18 +181,6 @@ export function createJournalVault(app: App, clock: Clock): JournalVault {
 		async daySection(day, year) {
 			const note = await read(day);
 			return note && yearSection(note.content, year, "days");
-		},
-
-		async addDayHeading(file, date = clock.now()) {
-			const present = addingDayHeading(await vault.cachedRead(file), date);
-			if (!present.added) return present;
-			let added = false;
-			const content = await vault.process(file, (data) => {
-				const result = addingDayHeading(data, date);
-				added = result.added;
-				return result.content;
-			});
-			return { heading: addingDayHeading(content, date).heading, added };
 		},
 
 		async reviewCandidates(place, year) {
