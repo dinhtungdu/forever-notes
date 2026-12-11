@@ -10,6 +10,6 @@ export const feature: Feature = {
 	load(plugin) {
 		addPanels(plugin);
 		handleOpening(plugin);
-		plugin.registerEditorExtension(todayHeading(plugin.clock));
+		plugin.editorExtensions.push(todayHeading(plugin.clock));
 	},
 };

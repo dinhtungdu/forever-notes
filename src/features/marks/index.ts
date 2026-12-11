@@ -7,7 +7,7 @@ import { readingMarks } from "./reading.ts";
 export const feature: Feature = {
 	id: "marks",
 	load(plugin) {
-		plugin.registerEditorExtension(liveMarks());
+		plugin.editorExtensions.push(liveMarks());
 		plugin.registerMarkdownPostProcessor(readingMarks);
 		addMarkCommands(plugin);
 	},
