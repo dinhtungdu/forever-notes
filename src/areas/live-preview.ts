@@ -7,9 +7,11 @@ import { noteKind } from "../core/kind.ts";
 import type { AreaRegistry } from "./registry.ts";
 import type { Mount } from "./types.ts";
 
-class AreaWidget extends WidgetType {
-	private mount: Mount | undefined;
+// CodeMirror keeps the DOM of an equal widget and hands it to the new widget object, whose `toDOM` never ran.
+// So the mount lives with the DOM node, and `destroy` finds it there.
+const mounts = new WeakMap<HTMLElement, Mount>();
 
+class AreaWidget extends WidgetType {
 	constructor(private readonly registry: AreaRegistry, private readonly area: "above" | "below", private readonly file: TFile) {
 		super();
 	}
@@ -20,12 +22,13 @@ class AreaWidget extends WidgetType {
 
 	toDOM(): HTMLElement {
 		const el = createDiv({ cls: `fn-area fn-area-${this.area}` });
-		this.mount = this.registry.mount(this.area, el, this.file);
+		mounts.set(el, this.registry.mount(this.area, el, this.file));
 		return el;
 	}
 
-	destroy(): void {
-		this.mount?.destroy();
+	destroy(dom: HTMLElement): void {
+		mounts.get(dom)?.destroy();
+		mounts.delete(dom);
 	}
 
 	// Let clicks and keys reach the panel's own buttons instead of moving the editor's cursor.

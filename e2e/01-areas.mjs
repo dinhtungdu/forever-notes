@@ -80,6 +80,32 @@ export default async function (obs, t) {
 		t.check((await kinds()) === "", `a hub note keeps a kind class: ${await kinds()}`);
 		t.check(seen.bar.length === 0 && seen.above.length === 0 && seen.below.length === 0, `a hub note shows areas: ${JSON.stringify(seen)}`);
 	});
+
+	// CodeMirror gives the DOM of an equal widget to the new widget after an edit. The panels drawn into it must still go when the note closes.
+	await t.step(`${device}: typing in live preview, then closing the note, leaves no panels drawing`, async () => {
+		const mounts = () => obs.eval(`app.plugins.getPlugin("forever-notes").areas.mounts.size`);
+		const before = await mounts();
+		await open("Daily/12-11.md", "source");
+		const during = await mounts();
+		const typed = await obs.eval(`(async () => {
+			const editor = app.workspace.getLeavesOfType('markdown')[0].view.editor;
+			const text = editor.getValue();
+			for (let i = 0; i < 3; i++) {
+				editor.replaceRange("x", { line: editor.lastLine(), ch: editor.getLine(editor.lastLine()).length });
+				editor.replaceRange("y", { line: 2, ch: 0 });
+				await new Promise((r) => setTimeout(r, 100));
+			}
+			const changed = editor.getValue() !== text;
+			editor.setValue(text);
+			await new Promise((r) => setTimeout(r, 300));
+			return changed;
+		})()`);
+		await obs.eval(`(async () => { app.workspace.detachLeavesOfType("markdown"); await new Promise((r) => setTimeout(r, 500)); return true; })()`);
+		const after = await mounts();
+		t.check(typed && during > before, `typed ${typed}, mounts while open ${during}`);
+		t.check(after === before, `mounts before ${before}, while open ${during}, after closing ${after}`);
+	});
+
 	} finally {
 		await obs.eval(`(() => { (window.__fnProbes ?? []).forEach((remove) => remove()); delete window.__fnProbes; return true; })()`);
 	}
