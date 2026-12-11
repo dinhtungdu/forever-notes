@@ -28,7 +28,15 @@ export default async function (obs, t) {
 	const device = obs.mobile ? "mobile" : "desktop";
 	const artifacts = join(repo, ".amp/in/artifacts/bar");
 	mkdirSync(artifacts, { recursive: true });
-	const shot = async (name) => copyFileSync(await obs.screenshot(`bar-${name}-${device}`), join(artifacts, `${name}-${device}.png`));
+	const shot = async (name) => {
+		await obs.eval(`(async () => {
+			const view = app.workspace.getMostRecentLeaf().view;
+			view.contentEl.querySelectorAll('.cm-scroller, .markdown-preview-view').forEach((e) => (e.scrollTop = 0));
+			await new Promise((r) => setTimeout(r, 300));
+			return true;
+		})()`);
+		copyFileSync(await obs.screenshot(`bar-${name}-${device}`), join(artifacts, `${name}-${device}.png`));
+	};
 	const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 	const open = (path) =>
