@@ -1,6 +1,6 @@
 # Forever Notes
 
-An Obsidian plugin for desktop and Android that brings the Forever Notes journal of Markup into Obsidian. Plugin id `forever-notes`. It adds a bar for moving between day, month, quarter and Years notes, a calendar, panels around Obsidian's own editor, marks, and a ✱ Home button. Notes never hold navigation: the plugin draws it.
+An Obsidian plugin for desktop and Android that brings the Forever Notes journal of Markup into Obsidian. Plugin id `forever-notes`. It adds a bar for moving between day, month, quarter and Years notes (and from any other note to its hub), a calendar, panels around Obsidian's own editor, marks, and a ✱ Home button. Notes never hold navigation: the plugin draws it.
 
 The approved design: https://ampcode.com/artifacts/forever-notes-plugin-design-ab29dcff-4070-4f82-9331-1698bed52b4e. Markup's own rules are in https://github.com/dinhtungdu/markup, `Sources/MarkupCore/ForeverNotes.swift`, and `JournalPlace.swift`.
 
@@ -31,13 +31,15 @@ The approved design: https://ampcode.com/artifacts/forever-notes-plugin-design-a
 
 ## The area contract
 
-A journal note (a day, month, quarter, Years or Home note) has three areas:
+Every Markdown note has a `bar`. A journal note (a day, month, quarter, Years or Home note) also has `above` and `below`. Any other note, hubs included, is a plain note: `note.kind` is `"plain"`, and it gets the bar and nothing else.
 
-- `bar`: pinned at the top of the note's view. It does not scroll.
-- `above`: scrolls with the note, above its text.
-- `below`: scrolls with the note, below its text.
+- `bar`: pinned at the top of the note's view. It does not scroll. On a journal note it shows the trail, previous and next, and the calendar. On a plain note it shows the note's hub (or ✱ Home) and the calendar.
+- `above`: scrolls with the note, above its text. Journal notes only.
+- `below`: scrolls with the note, below its text. Journal notes only.
 
-A feature adds a panel to an area from its `load`. The panel is drawn on every open note it applies to, in live preview and in reading view, on desktop and on a phone.
+A feature adds a panel to an area from its `load`. The panel is drawn on every open note it applies to, in live preview and in reading view, on desktop and on a phone. `appliesTo` defaults to every journal note, so a panel is drawn on plain notes only when it asks for them, and only in the `bar`.
+
+A plain note's hub follows Markup's rules (`LinkedHere.swift`, `Hubs.swift`, ported in `src/core/hubs.ts`): a hub is a non-journal note whose title starts with ✱ and that carries `#hub`. A note's hubs are the hubs it links, the hubs whose other tags it carries (nested tags count), and the hubs that link it. The bar shows the first in ✱ Home's order. A hub shows its main hub when it is a sub-hub, else ✱ Home. The bar reads all of this from the metadata cache, never from files. Typing in a plain note runs no area work: only the marks' editor extension, which runs on every note.
 
 ```ts
 // src/features/<name>/index.ts
@@ -50,9 +52,9 @@ export const feature: Feature = {
 			id: "day.open-tasks", // unique across features: start it with the feature name
 			area: "above", // "bar" | "above" | "below"
 			order: 10, // lower comes first inside the area (default 0)
-			appliesTo: (note) => note.kind === "day", // default: every journal note
+			appliesTo: (note) => note.kind === "day", // default: every journal note (not "plain")
 			render(el, note, component) {
-				// `el` is empty. `note.file` is the TFile and `note.kind` is "day" | "month" | "quarter" | "years" | "home".
+				// `el` is empty. `note.file` is the TFile and `note.kind` is "day" | "month" | "quarter" | "years" | "home" | "plain".
 				el.createDiv({ text: `Open tasks for ${note.file.basename}` });
 				// `component` lives until the panel is redrawn or removed: register events on it.
 				component.registerEvent(plugin.app.vault.on("modify", () => plugin.areas.refresh("above")));
@@ -73,9 +75,9 @@ export const feature: Feature = {
 
 How the areas work, so you know what to expect (`src/areas/`):
 
-- `bar`: a `div.fn-bar` that is the first child of the view's `.view-content`. CSS makes that content a column (`.fn-has-bar`), so the note's editor or reading view takes the rest of the height and the bar never scrolls. The content also gets `fn-kind-<kind>` (`fn-kind-day`, `fn-kind-month`, `fn-kind-quarter`, `fn-kind-years`, `fn-kind-home`), so a feature can style one kind of journal note, such as hiding the `12-11` title of day notes with `.fn-kind-day .inline-title`.
-- `above` and `below` in live preview: two CodeMirror block widgets (`Decoration.widget({ block: true })`) from one state field, at the start and the end of the document. They are inside the editor's content, so they scroll with it. Only Live Preview gets them, not Source mode.
-- `above` and `below` in reading view: elements inside `.markdown-preview-sizer`, after `.mod-header` and before `.mod-footer`, kept in place by a `MutationObserver`. They scroll with the sections.
+- `bar`: a `div.fn-bar` that is the first child of the view's `.view-content`. CSS makes that content a column (`.fn-has-bar`), so the note's editor or reading view takes the rest of the height and the bar never scrolls. The content also gets `fn-kind-<kind>` (`fn-kind-day`, `fn-kind-month`, `fn-kind-quarter`, `fn-kind-years`, `fn-kind-home`, `fn-kind-plain`), so a feature can style one kind of note, such as hiding the `12-11` title of day notes with `.fn-kind-day .inline-title`.
+- `above` and `below` in live preview (journal notes only): two CodeMirror block widgets (`Decoration.widget({ block: true })`) from one state field, at the start and the end of the document. They are inside the editor's content, so they scroll with it. Only Live Preview gets them, not Source mode.
+- `above` and `below` in reading view (journal notes only): elements inside `.markdown-preview-sizer`, after `.mod-header` and before `.mod-footer`, kept in place by a `MutationObserver`. They scroll with the sections.
 - On a phone, Obsidian's view header is a row of buttons floating over the top of the content. The bar joins that row, as a flex item between its left button and its right buttons (`.view-actions`), styled like them with Obsidian's `mod-raised`. So on a phone `.fn-bar` is inside the view's `.view-header`, not its `.view-content`: look it up from `view.containerEl`.
 - `plugin.clock.now()` is the only source of "now". Never call `new Date()` or `Date.now()` for the current time anywhere else.
 

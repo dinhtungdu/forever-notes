@@ -295,6 +295,93 @@ export default async function (obs, t) {
 		t.check((await active()) === "✱ Home.md", `opened ${await active()}`);
 	});
 
+	await t.step(`${device}: a plain note's bar shows its hub or ✱ Home, and the calendar, and follows changes`, async () => {
+		const HEALTH = "✱ Health.md";
+		const original = await obs.eval(`app.vault.read(app.vault.getFileByPath(${JSON.stringify(HEALTH)}))`);
+		const theme = await obs.eval(`app.vault.getConfig("theme") ?? null`);
+		const write = (path, text) =>
+			obs.eval(`(async () => {
+				const file = app.vault.getFileByPath(${JSON.stringify(path)});
+				if (file) await app.vault.modify(file, ${JSON.stringify(text)});
+				else { if (!app.vault.getFolderByPath("Projects")) await app.vault.createFolder("Projects"); await app.vault.create(${JSON.stringify(path)}, ${JSON.stringify(text)}); }
+				await new Promise((r) => setTimeout(r, 800));
+				return true;
+			})()`);
+		/** The bar's steps as shown, the buttons it has, and whether any panel is drawn above or below the text. */
+		const plain = () =>
+			obs.eval(`(() => {
+				const view = app.workspace.getMostRecentLeaf().view, bar = view.containerEl.querySelector('.fn-bar');
+				return {
+					trail: [...bar.querySelectorAll('.fn-trail-item')].filter((e) => e.getClientRects().length > 0).map((e) => e.textContent),
+					buttons: [...bar.querySelectorAll('[data-action]')].map((e) => e.dataset.action),
+					areas: view.containerEl.querySelectorAll('.fn-area-above, .fn-area-below').length,
+				};
+			})()`);
+		const tapStep = () =>
+			obs.eval(`(async () => {
+				const el = ${bar()}.querySelector('.fn-trail-item');
+				if (!el) return false;
+				el.click();
+				await new Promise((r) => setTimeout(r, 700));
+				return true;
+			})()`);
+		const expect = async (path, trail, why) => {
+			const seen = await plain();
+			t.check(JSON.stringify(seen.trail) === JSON.stringify(trail) && JSON.stringify(seen.buttons) === '["calendar"]' && seen.areas === 0, `${path} ${why}: ${JSON.stringify(seen)}`);
+		};
+		try {
+			// No hub: ✱ Home. Tapping it opens ✱ Home in the same leaf.
+			await write("Projects/Loose note.md", "Nothing links here.\n");
+			await open("Projects/Loose note.md");
+			await expect("Projects/Loose note.md", ["✱ Home"], "has no hub");
+			await shot("plain-home");
+			t.check(await tapStep(), "no step on the plain bar");
+			t.check((await active()) === "✱ Home.md", `the ✱ Home step opened ${await active()}`);
+			t.check((await obs.eval(`app.workspace.getLeavesOfType('markdown').length`)) === 1, "the step opened a new leaf");
+
+			// A main hub names ✱ Home.
+			await open(HEALTH);
+			await expect(HEALTH, ["✱ Home"], "is a main hub");
+
+			// Health gathers #health and links a sub-hub. The note links House and carries #health: Home lists Health first.
+			await write(HEALTH, original.replace("#hub", "#hub #health") + "\n[[✱ Running]]\n");
+			await write("✱ Running.md", "# Running\n\n#hub\n");
+			await write("Projects/Kitchen renovation.md", "#health/back\n\nQuotes for [[✱ House]] by January.\n");
+			await open("✱ Running.md");
+			await expect("✱ Running.md", ["✱ Health"], "is Health's sub-hub");
+			await open("Projects/Kitchen renovation.md");
+			await expect("Projects/Kitchen renovation.md", ["✱ Health"], "links House and carries Health's tag");
+			await shot("plain-hub");
+
+			// Its own tag goes: the bar follows, to the hub it links.
+			await write("Projects/Kitchen renovation.md", "Quotes for [[✱ House]] by January.\n");
+			await expect("Projects/Kitchen renovation.md", ["✱ House"], "only links House");
+			t.check(await tapStep(), "no hub step");
+			t.check((await active()) === "✱ House.md", `the hub step opened ${await active()}`);
+
+			// A hub changes: Health stops gathering #health, and a note tagged #health falls back to ✱ Home.
+			await write("Projects/Kitchen renovation.md", "#health\n");
+			await open("Projects/Kitchen renovation.md");
+			await expect("Projects/Kitchen renovation.md", ["✱ Health"], "carries #health");
+			await write(HEALTH, original);
+			await expect("Projects/Kitchen renovation.md", ["✱ Home"], "after Health dropped #health");
+
+			// Light and dark, at this size.
+			await open("Projects/Loose note.md");
+			await obs.eval(`(async () => { app.changeTheme("obsidian"); await new Promise((r) => setTimeout(r, 600)); return true; })()`);
+			await shot("plain-home-dark");
+		} finally {
+			await obs.eval(`(async () => {
+				app.vault.setConfig("theme", ${JSON.stringify(theme)});
+				app.workspace.detachLeavesOfType("markdown");
+				await app.vault.modify(app.vault.getFileByPath(${JSON.stringify(HEALTH)}), ${JSON.stringify(original)});
+				for (const path of ["Projects/Loose note.md", "Projects/Kitchen renovation.md", "✱ Running.md", "Projects"]) { const f = app.vault.getAbstractFileByPath(path); if (f) await app.vault.delete(f, true); }
+				await new Promise((r) => setTimeout(r, 500));
+				return true;
+			})()`);
+		}
+	});
+
 	await t.step(`${device}: the setting makes ✱ Home the last button of the bottom bar`, async () => {
 		const config = () => obs.eval(`app.vault.getConfig(${JSON.stringify(QUICK_ITEM)}) ?? ''`);
 		const id = await obs.eval(`app.workspace.leftRibbon.items.find((i) => i.title === '✱ Home').id`);

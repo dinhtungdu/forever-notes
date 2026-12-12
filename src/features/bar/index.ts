@@ -1,18 +1,26 @@
-// Journal bar: the trail, previous and next, the calendar, the commands and the Home button. Owned by the bar thread.
+// The bar: on journal notes the trail, previous and next and the calendar; on other notes their hub and the calendar.
+// Also the commands and the Home button. Owned by the bar thread.
 import { childAround, placeNext, placeParent, placePrevious, type Place } from "../../core/index.ts";
 import type ForeverNotesPlugin from "../../main.ts";
 import type { Feature } from "../types.ts";
-import { renderBar } from "./bar.ts";
+import { renderBar, renderNoteBar } from "./bar.ts";
 import { CalendarModal } from "./calendar.ts";
 import { addHomeButton } from "./home.ts";
+import { Hubs } from "./hubs.ts";
 
 export const feature: Feature = {
 	id: "bar",
 	load(plugin) {
+		const hubs = new Hubs(plugin);
 		plugin.areas.add({
 			id: "bar.bar",
 			area: "bar",
-			render: (el, note) => renderBar(el, plugin.journal.placeOf(note.file)!, plugin),
+			appliesTo: () => true,
+			render: (el, note, component) => {
+				const place = plugin.journal.placeOf(note.file);
+				if (place) renderBar(el, place, plugin);
+				else renderNoteBar(el, note.file, plugin, hubs, component);
+			},
 		});
 		addCommands(plugin);
 		addHomeButton(plugin);
