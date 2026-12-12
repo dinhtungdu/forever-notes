@@ -91,8 +91,7 @@ export function addPanels(plugin: ForeverNotesPlugin): void {
 				const section = el.createDiv({ cls: "fn-day-section fn-day-tomorrow", attr: { role: "button", tabindex: "0", "aria-label": `Open tomorrow, ${moment(date).format("dddd, MMMM D")}` } });
 				section.createDiv({ cls: "fn-day-label", text: `Tomorrow · ${moment(date).format("dddd D")}` });
 				const content = section.createDiv({ cls: "fn-day-tomorrow-body" });
-				if (text === "") content.createDiv({ cls: "fn-day-empty", text: "Nothing written yet." });
-				else void MarkdownRenderer.render(plugin.app, text, content, placePath(dayOf(date)), body);
+				if (text !== "") void MarkdownRenderer.render(plugin.app, text, content, placePath(dayOf(date)), body);
 				section.addEventListener("click", () => open(date));
 				section.addEventListener("keydown", (event) => {
 					if (event.key !== "Enter" && event.key !== " ") return;

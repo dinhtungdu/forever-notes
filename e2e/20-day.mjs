@@ -167,7 +167,7 @@ export default async function (obs, t) {
 	await t.step(`${device}: Tomorrow shows 12-12's empty section, follows its text, and opens it`, async () => {
 		await open("Daily/12-11.md");
 		const empty = await until(`(${PANEL("day.tomorrow")})?.querySelector('.fn-day-label')`).then(tomorrow);
-		t.check(empty?.label === "Tomorrow · Saturday 12" && empty.body === "Nothing written yet.", json(empty));
+		t.check(empty?.label === "Tomorrow · Saturday 12" && empty.body === "", json(empty));
 		await scroll("bottom");
 		await obs.screenshot(`day-today-live-bottom-${device}`);
 		const path = "Daily/12-12.md";
@@ -194,7 +194,7 @@ export default async function (obs, t) {
 			await open("Daily/12-31.md");
 			const seen = await until(`(${PANEL("day.tomorrow")})?.querySelector('.fn-day-label')`).then(tomorrow);
 			// 01-01 has a 2026 section and no 2027 one.
-			t.check(seen?.label === "Tomorrow · Friday 1" && seen.body === "Nothing written yet.", json(seen));
+			t.check(seen?.label === "Tomorrow · Friday 1" && seen.body === "", json(seen));
 		} finally {
 			await obs.eval(`(() => { app.workspace.detachLeavesOfType('markdown'); return true; })()`);
 			await setClock("2026-12-11T12:00:00");
@@ -237,7 +237,7 @@ export default async function (obs, t) {
 		try {
 			await setClock("2026-12-13T09:00:00");
 			await open(path);
-			t.check((await placeholder()) === "Sunday 2026\nStart typing to write today", `placeholder: ${json(await placeholder())}`);
+			t.check((await placeholder()) === "Sunday 2026", `placeholder: ${json(await placeholder())}`);
 			const cursor = await obs.eval(`(() => { const e = app.workspace.activeEditor.editor; return { at: e.posToOffset(e.getCursor()), focused: e.hasFocus() }; })()`);
 			t.check(cursor.at === 0 && cursor.focused, `the cursor does not wait where the heading goes: ${json(cursor)}`);
 			await scroll("top");
@@ -262,7 +262,7 @@ export default async function (obs, t) {
 			// What Obsidian's Daily notes plugin does: create the empty file, then open it.
 			await obs.eval(`(async () => { const file = await app.vault.create(${json(path)}, ''); await app.workspace.getLeaf(false).openFile(file); return true; })()`);
 			await sleep(1200);
-			t.check((await placeholder()) === "Friday 2026\nStart typing to write today", `placeholder: ${json(await placeholder())}`);
+			t.check((await placeholder()) === "Friday 2026", `placeholder: ${json(await placeholder())}`);
 			await sleep(SAVED);
 			t.check((await read(path)) === "", `content: ${json(await read(path))}`);
 		} finally {

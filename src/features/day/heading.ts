@@ -39,10 +39,9 @@ class Placeholder extends WidgetType {
 
 	toDOM(view: EditorView): HTMLElement {
 		const el = createDiv({ cls: "fn-day-placeholder" });
-		el.createDiv({ cls: "fn-day-placeholder-title", text: this.title });
-		const hint = el.createDiv({ cls: "fn-day-placeholder-hint" });
-		if (this.waiting) hint.createSpan({ cls: "fn-day-placeholder-caret" });
-		hint.appendText("Start typing to write today");
+		const title = el.createDiv({ cls: "fn-day-placeholder-title" });
+		if (this.waiting) title.createSpan({ cls: "fn-day-placeholder-caret" });
+		title.appendText(this.title);
 		// A tap on it puts the cursor where the heading goes.
 		el.addEventListener("mousedown", (event) => {
 			event.preventDefault();

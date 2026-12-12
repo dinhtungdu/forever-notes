@@ -83,6 +83,5 @@ export class CalendarModal extends Modal {
 
 		const foot = contentEl.createDiv({ cls: "fn-cal-foot" });
 		foot.createEl("button", { text: "Today" }).addEventListener("click", () => this.openDay(dayOf(now)));
-		foot.createSpan({ cls: "fn-cal-hint", text: `A dot means that day's file has text in ${this.year}.` });
 	}
 }

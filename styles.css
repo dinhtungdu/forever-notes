@@ -41,7 +41,6 @@
 .fn-cal-dot { width: 4px; height: 4px; border-radius: 50%; }
 .fn-cal-cell.has-dot .fn-cal-dot { background: var(--text-normal); }
 .fn-cal-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); margin-top: var(--size-4-3); }
-.fn-cal-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 
 /* period: the month, quarter and Years panels (src/features/period) */
 .fn-period { margin: var(--size-4-2) 0 var(--size-4-4); font-family: var(--font-interface); font-size: var(--font-ui-medium); color: var(--text-normal); }
@@ -104,12 +103,10 @@
 .fn-day-tomorrow-body { color: var(--text-muted); pointer-events: none; }
 .fn-day-tomorrow-body > :first-child { margin-top: 0; }
 .fn-day-tomorrow-body > :last-child { margin-bottom: 0; }
-.fn-day-empty { color: var(--text-faint); font-size: var(--font-ui-small); }
 
 /* Where today's heading goes, until the first keystroke writes it. */
 .fn-day-placeholder { padding-top: var(--p-spacing); cursor: text; }
-.fn-day-placeholder-title { font-family: var(--h1-font); font-size: var(--h1-size); font-weight: var(--h1-weight); line-height: var(--h1-line-height); color: var(--text-faint); }
-.fn-day-placeholder-hint { margin-bottom: var(--p-spacing); font-family: var(--font-interface); font-size: var(--font-ui-small); color: var(--text-faint); }
+.fn-day-placeholder-title { font-family: var(--h1-font); font-size: var(--h1-size); font-weight: var(--h1-weight); line-height: var(--h1-line-height); color: var(--text-faint); margin-bottom: var(--p-spacing); }
 /* While the cursor waits at the start of an older year's heading, that line keeps its look and the placeholder shows the caret. */
 .cm-line.fn-day-waiting { caret-color: transparent; }
 .cm-line.fn-day-waiting .cm-formatting-header { display: none; }
