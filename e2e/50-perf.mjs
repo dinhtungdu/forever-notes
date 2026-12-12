@@ -16,6 +16,7 @@ const LIMIT = {
 	today: 150, // 61 ms, of which Obsidian's own open is 62 ms
 	month: 100, // 44 ms
 	years: 120, // 58 ms
+	plain: 80, // 36 ms, of which Obsidian's own open is 35 ms
 	nextDay: 200, // 93 ms, of which Obsidian's own move to the next day is 81 ms
 	calendar: 80, // 31 ms
 	keystroke: 8, // what the plugin adds to one keystroke: under 1 ms
@@ -24,6 +25,8 @@ const LIMIT = {
 const RUNS = 5;
 const ID = "forever-notes";
 const TODAY = "Daily/12-11.md";
+/** A plain note of the big vault: not part of the journal, so it gets only the bar. */
+const PLAIN = "Notes/Note 7.md";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ms = (n) => `${Math.round(n)} ms`;
 const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
@@ -130,6 +133,7 @@ export const SETUP = `(() => {
 		day: (path) => () => at(path) && has(".fn-trail") && P.view().containerEl.querySelector(".fn-day-weekday.is-shown .fn-day-weekday-number")?.textContent === String(Number(path.slice(-5, -3))) && has(".cm-content .cm-line", 3),
 		month: () => at("✱ December.md") && has(".fn-period .fn-cal-cell", 31) && has(".cm-content .cm-line", 3),
 		years: () => at("✱ Years.md") && has(".fn-period-year > i[data-date]", 365) && has(".cm-content .cm-line", 3),
+		plain: () => at(${JSON.stringify(PLAIN)}) && has(".fn-bar .fn-trail-item") && has(".cm-content .cm-line", 3),
 	};
 	/** Closes every note, then opens \`path\` and times it until \`check\` holds and the next frame is drawn. */
 	P.open = async (path, check) => {
@@ -168,7 +172,7 @@ export default async function (obs, t) {
 		t.log(`${name}: median ${ms(median(drawn))} (${range(drawn)}, ${runs.length} runs) to drawn and painted; long tasks ${long.length}, longest ${ms(max(long))}`);
 		return median(drawn);
 	};
-	/** What one keystroke in today's note costs the editor: 100 input transactions, timed in the page, per keystroke. */
+	/** What one keystroke in the open note costs the editor: 100 input transactions, timed in the page, per keystroke. */
 	const keystrokeCost = () =>
 		slow(() =>
 			obs.eval(`(() => {
@@ -253,6 +257,11 @@ export default async function (obs, t) {
 				baseline.today = report("open today's note, plugin off", await openRuns(TODAY, `window.__perf.drawn.text(${JSON.stringify(TODAY)})`));
 				baseline.month = report("open ✱ December, plugin off", await openRuns("✱ December.md", `window.__perf.drawn.text("✱ December.md")`));
 				baseline.years = report("open ✱ Years, plugin off", await openRuns("✱ Years.md", `window.__perf.drawn.text("✱ Years.md")`));
+				baseline.plain = report("open a plain note, plugin off", await openRuns(PLAIN, `window.__perf.drawn.text(${JSON.stringify(PLAIN)})`));
+				const plainCosts = [];
+				for (let i = 0; i < 3; i++) plainCosts.push(await keystrokeCost());
+				baseline.plainKey = median(plainCosts);
+				t.log(`one keystroke in a plain note, plugin off: ${baseline.plainKey.toFixed(2)} ms (median of 3 x 100)`);
 				await obs.eval(`window.__perf.open(${JSON.stringify(TODAY)}, window.__perf.drawn.text(${JSON.stringify(TODAY)}))`);
 				baseline.day = report("next day in the same tab, plugin off", await nextDays(`(path) => app.workspace.getLeaf(false).openFile(app.vault.getFileByPath(path))`, "window.__perf.drawn.text"));
 				await obs.eval(`window.__perf.open(${JSON.stringify(TODAY)}, window.__perf.drawn.text(${JSON.stringify(TODAY)}))`);
@@ -337,6 +346,17 @@ export default async function (obs, t) {
 			t.check(years < LIMIT.years, `✱ Years took ${ms(years)}`);
 		});
 
+		await t.step(`${device}: open a plain note, and type in it, at ${RATE}x`, async () => {
+			const m = report("open a plain note", await openRuns(PLAIN, "window.__perf.drawn.plain"));
+			t.log(`  the plugin adds ${ms(m - baseline.plain)} to Obsidian's own ${ms(baseline.plain)}`);
+			t.check(m < LIMIT.plain, `a plain note took ${ms(m)}`);
+			const costs = [];
+			for (let i = 0; i < 3; i++) costs.push(await keystrokeCost());
+			const key = median(costs);
+			t.log(`one keystroke in a plain note: ${key.toFixed(2)} ms (median of 3 x 100), of which the plugin adds ${(key - baseline.plainKey).toFixed(2)} ms`);
+			t.check(key - baseline.plainKey < LIMIT.keystroke, `the plugin adds ${(key - baseline.plainKey).toFixed(2)} ms to a keystroke in a plain note`);
+		});
+
 		await t.step(`${device}: type 200 characters in today's note at ${RATE}x`, async () => {
 			await obs.eval(`window.__perf.open(${JSON.stringify(TODAY)}, window.__perf.drawn.today)`);
 			const costs = [];
@@ -350,7 +370,9 @@ export default async function (obs, t) {
 			t.check(max(typing.long) < LIMIT.longTask, `a long task of ${ms(max(typing.long))} while typing`);
 		});
 
-		await t.step(`${device}: what one keystroke and one save cause`, async () => {
+		for (const [name, path, drawn] of [["today's note", TODAY, "today"], ["a plain note", PLAIN, "plain"]]) await t.step(`${device}: what one keystroke and one save cause in ${name}`, async () => {
+			await obs.eval(`window.__perf.open(${JSON.stringify(path)}, window.__perf.drawn.${drawn})`);
+			await obs.eval(`(() => { const e = window.__perf.view().editor; e.setCursor({ line: 2, ch: e.getLine(2).length }); e.focus(); return true; })()`);
 			await obs.eval(`(() => {
 				const P = window.__perf, plugin = app.plugins.getPlugin(${JSON.stringify(ID)});
 				P.count = { changes: 0 };
@@ -373,7 +395,7 @@ export default async function (obs, t) {
 				const stop = plugin.journal.onChange(() => P.count.changes++);
 				P.uncount = () => { delete vault.cachedRead; delete vault.process; proto.empty = empty; stop(); };
 				P.saved = 0;
-				P.savedRef = app.metadataCache.on("changed", (file) => { if (file.path === ${JSON.stringify(TODAY)}) P.saved++; });
+				P.savedRef = app.metadataCache.on("changed", (file) => { if (file.path === ${JSON.stringify(path)}) P.saved++; });
 				return true;
 			})()`);
 			const snap = () => obs.eval(`({ ...window.__perf.count, saved: window.__perf.saved })`);
