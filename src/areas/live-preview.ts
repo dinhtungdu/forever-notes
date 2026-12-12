@@ -61,7 +61,11 @@ export function liveAreas(registry: AreaRegistry): Extension {
 	const field = StateField.define({
 		create: build,
 		// The widget below sits at the end of the text, so it moves when the text changes length. Widgets that are equal keep their DOM.
-		update: (value, tr) => (tr.docChanged || fileOf(tr.state)?.path !== value.path ? build(tr.state) : value),
+		// A plain note has no areas here, so typing in it keeps the same empty value.
+		update: (value, tr) => {
+			const path = fileOf(tr.state)?.path;
+			return path !== value.path || (path && tr.docChanged) ? build(tr.state) : value;
+		},
 		provide: (f) => EditorView.decorations.from(f, (value) => value.decorations),
 	});
 	return field;

@@ -1,6 +1,9 @@
 import { Component, type TFile } from "obsidian";
 import { noteKind } from "../core/kind.ts";
-import type { Area, AreaNote, Mount, Panel } from "./types.ts";
+import type { Area, AreaKind, AreaNote, Mount, Panel } from "./types.ts";
+
+/** The kind of note at `path`: a journal kind, or `plain` for any other note. */
+export const areaKind = (path: string): AreaKind => noteKind(path) ?? "plain";
 
 /**
  * Holds the panels features add, and draws them wherever the plugin has a place for an area: the bar, and the blocks
@@ -30,7 +33,7 @@ export class AreaRegistry {
 
 	/** Draws the panels of `area` that apply to `file` into `container`, now and on every `refresh`. Used by the area hosts, not by features. */
 	mount(area: Area, container: HTMLElement, file: TFile): Mount {
-		const kind = noteKind(file.path);
+		const note: AreaNote = { file, kind: areaKind(file.path) };
 		let children: Component[] = [];
 		const clear = () => {
 			for (const child of children) this.owner.removeChild(child);
@@ -39,9 +42,7 @@ export class AreaRegistry {
 		};
 		const draw = () => {
 			clear();
-			if (!kind) return;
-			const note: AreaNote = { file, kind };
-			const panels = this.panels.filter((p) => p.area === area && (p.appliesTo?.(note) ?? true)).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+			const panels = this.panels.filter((p) => p.area === area && (p.appliesTo?.(note) ?? note.kind !== "plain")).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 			for (const panel of panels) {
 				const component = this.owner.addChild(new Component());
 				children.push(component);

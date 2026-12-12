@@ -2,17 +2,20 @@ import type { Component, TFile } from "obsidian";
 import type { NoteKind } from "../core/kind.ts";
 
 /**
- * The three places a journal note has room for a feature:
- * - `bar`: pinned at the top of the note's view. It does not scroll.
- * - `above`: scrolls with the note, above its text.
- * - `below`: scrolls with the note, below its text.
+ * The three places a note has room for a feature:
+ * - `bar`: pinned at the top of the note's view. It does not scroll. Every Markdown note has one.
+ * - `above`: scrolls with the note, above its text. Journal notes only.
+ * - `below`: scrolls with the note, below its text. Journal notes only.
  */
 export type Area = "bar" | "above" | "below";
 
-/** The journal note a panel is drawn for. */
+/** A journal note's kind, or `plain` for any other Markdown note. */
+export type AreaKind = NoteKind | "plain";
+
+/** The note a panel is drawn for. */
 export interface AreaNote {
 	file: TFile;
-	kind: NoteKind;
+	kind: AreaKind;
 }
 
 export interface Panel {
@@ -21,7 +24,7 @@ export interface Panel {
 	area: Area;
 	/** Lower comes first inside the area. Default 0. */
 	order?: number;
-	/** Which notes get this panel. Default: every journal note. */
+	/** Which notes get this panel. Default: every journal note. Only a `bar` panel can be drawn on a plain note. */
 	appliesTo?(note: AreaNote): boolean;
 	/**
 	 * Draws the panel into `el`, which is empty. Called again from scratch on every `refresh`.

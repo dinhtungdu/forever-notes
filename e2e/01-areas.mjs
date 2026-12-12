@@ -78,15 +78,36 @@ export default async function (obs, t) {
 		seen = await look();
 		t.check((await kinds()) === "fn-kind-month", `month kind class: ${await kinds()}`);
 		t.check(seen.bar[0]?.text === "bar · month · ✱ December" && seen.above[0]?.text === "above · month · ✱ December", JSON.stringify(seen));
+		// A plain note (a hub here) gets the bar, but panels that keep the default `appliesTo` stay on journal notes.
 		await open("✱ Health.md", "source");
 		seen = await look();
-		t.check((await kinds()) === "", `a hub note keeps a kind class: ${await kinds()}`);
-		t.check(seen.bar.length === 0 && seen.above.length === 0 && seen.below.length === 0, `a hub note shows areas: ${JSON.stringify(seen)}`);
+		t.check((await kinds()) === "fn-kind-plain", `plain kind class: ${await kinds()}`);
+		t.check(seen.bar.length === 0 && seen.above.length === 0 && seen.below.length === 0, `a plain note shows journal panels: ${JSON.stringify(seen)}`);
+	});
+
+	await t.step(`${device}: a plain note has the bar and its title, and no above or below, in live preview and reading view`, async () => {
+		// Even a panel that asks for every note gets no place above or below a plain note's text.
+		await obs.eval(`(() => {
+			const plugin = app.plugins.getPlugin("forever-notes");
+			window.__fnProbes.push(...["above", "below"].map((area) => plugin.areas.add({ id: "e2e.anywhere-" + area, area, appliesTo: () => true, render: (el) => el.createDiv({ text: area }) })));
+			return true;
+		})()`);
+		for (const mode of ["source", "preview"]) {
+			await open("✱ Health.md", mode);
+			const seen = await obs.eval(`(() => {
+				const view = app.workspace.getLeavesOfType('markdown')[0].view, root = view.containerEl;
+				const title = view.contentEl.querySelector(view.getMode() === 'preview' ? '.markdown-reading-view .inline-title' : '.markdown-source-view .inline-title');
+				return { bar: root.querySelectorAll('.fn-bar > [data-panel="bar.bar"]').length, areas: root.querySelectorAll('.fn-area-above, .fn-area-below').length, title: !!title && title.getClientRects().length > 0 };
+			})()`);
+			t.check(seen.bar === 1 && seen.areas === 0 && seen.title, `${mode}: ${JSON.stringify(seen)}`);
+		}
 	});
 
 	// CodeMirror gives the DOM of an equal widget to the new widget after an edit. The panels drawn into it must still go when the note closes.
 	await t.step(`${device}: typing in live preview, then closing the note, leaves no panels drawing`, async () => {
 		const mounts = () => obs.eval(`app.plugins.getPlugin("forever-notes").areas.mounts.size`);
+		// Every note has a bar now, so start with none open.
+		await obs.eval(`(async () => { app.workspace.detachLeavesOfType("markdown"); await new Promise((r) => setTimeout(r, 500)); return true; })()`);
 		const before = await mounts();
 		await open("Daily/12-11.md", "source");
 		const during = await mounts();

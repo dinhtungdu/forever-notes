@@ -1,9 +1,9 @@
-// Draws the areas that are plain page elements: the `bar` at the top of every journal note's view, and the `above` and `below`
-// blocks of reading view. (Live preview draws `above` and `below` inside the editor: see live-preview.ts.)
+// Draws the areas that are plain page elements: the `bar` at the top of every Markdown note's view, and the `above` and `below`
+// blocks of a journal note's reading view. (Live preview draws `above` and `below` inside the editor: see live-preview.ts.)
 //
 // - bar: the first child of the view's content, so it never scrolls. CSS turns the content into a column (`fn-has-bar`).
 //   On a phone it sits in Obsidian's floating header row instead, between the header's left and right buttons.
-//   The content also gets `fn-kind-<kind>`, such as `fn-kind-day`, so a feature can style one kind of journal note.
+//   The content also gets `fn-kind-<kind>`, such as `fn-kind-day` or `fn-kind-plain`, so a feature can style one kind of note.
 // - reading view: Obsidian renders a note as sections inside `.markdown-preview-sizer`, between `.mod-header` and
 //   `.mod-footer`. `above` goes between the header and the first section, `below` between the last section and the footer,
 //   so both scroll with the note. Obsidian builds and rebuilds that list itself, so a MutationObserver puts them back.
@@ -11,6 +11,7 @@ import { MarkdownView, Platform, type TFile } from "obsidian";
 import { dayOf, placePath } from "../core/index.ts";
 import { noteKind } from "../core/kind.ts";
 import type ForeverNotesPlugin from "../main.ts";
+import { areaKind } from "./registry.ts";
 import type { Mount } from "./types.ts";
 
 interface Reading {
@@ -62,7 +63,7 @@ export class AreaHosts {
 		});
 	}
 
-	/** Makes every open journal note show its areas, and every other view show none. */
+	/** Makes every open Markdown note show its bar, every journal note its other areas too, and every other view none. */
 	sync(): void {
 		const open = new Set<MarkdownView>();
 		for (const leaf of this.plugin.app.workspace.getLeavesOfType("markdown")) {
@@ -70,7 +71,7 @@ export class AreaHosts {
 			if (!(view instanceof MarkdownView)) continue;
 			open.add(view);
 			const file = view.file;
-			if (!file || !noteKind(file.path)) this.release(view);
+			if (!file) this.release(view);
 			else this.ensure(view, file);
 		}
 		for (const view of [...this.hosted.keys()]) if (!open.has(view)) this.release(view);
@@ -94,9 +95,10 @@ export class AreaHosts {
 		if (header && (hosted.bar.el.parentElement !== header || hosted.bar.el.nextElementSibling !== actions)) header.insertBefore(hosted.bar.el, actions);
 		else if (!header && view.contentEl.firstElementChild !== hosted.bar.el) view.contentEl.prepend(hosted.bar.el);
 		hosted.bar.el.toggleClass("mod-raised", !!header);
-		view.contentEl.addClass("fn-has-bar", `fn-kind-${noteKind(file.path)}`);
+		view.contentEl.addClass("fn-has-bar", `fn-kind-${areaKind(file.path)}`);
 
-		const sizer = view.getMode() === "preview" ? view.contentEl.querySelector<HTMLElement>(".markdown-reading-view .markdown-preview-sizer") : null;
+		// Only journal notes have `above` and `below`.
+		const sizer = noteKind(file.path) && view.getMode() === "preview" ? view.contentEl.querySelector<HTMLElement>(".markdown-reading-view .markdown-preview-sizer") : null;
 		if (hosted.reading && hosted.reading.sizer !== sizer) this.releaseReading(hosted);
 		if (sizer && !hosted.reading) hosted.reading = this.mountReading(sizer, file);
 		if (hosted.reading) this.place(hosted.reading);
@@ -137,7 +139,7 @@ export class AreaHosts {
 		this.releaseReading(hosted);
 		hosted.bar?.mount.destroy();
 		hosted.bar?.el.remove();
-		view.contentEl.removeClass("fn-has-bar", `fn-kind-${noteKind(hosted.path)}`);
+		view.contentEl.removeClass("fn-has-bar", `fn-kind-${areaKind(hosted.path)}`);
 		this.hosted.delete(view);
 	}
 }
