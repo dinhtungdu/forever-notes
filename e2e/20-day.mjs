@@ -173,10 +173,20 @@ export default async function (obs, t) {
 		const path = "Daily/12-12.md";
 		const content = await read(path);
 		try {
-			await obs.eval(`app.vault.process(app.vault.getFileByPath(${json(path)}), (c) => c + '\\n\\n- [ ] Pick up the bike\\n').then(() => true)`);
-			const written = await until(`(${PANEL("day.tomorrow")})?.innerText.includes('Pick up the bike')`).then(tomorrow);
-			t.check(written?.body === "Pick up the bike", `after writing: ${json(written)}`);
+			await obs.eval(`app.vault.process(app.vault.getFileByPath(${json(path)}), (c) => c + '\\n\\n- [ ] Pick up the bike\\n- ○ Market at 10\\n').then(() => true)`);
+			const written = await until(`(${PANEL("day.tomorrow")})?.innerText.includes('Market at 10')`).then(tomorrow);
+			t.check(written?.body === "Pick up the bike\nMarket at 10", `after writing: ${json(written)}`);
 			t.check((await obs.eval(`(${PANEL("day.tomorrow")}).querySelectorAll('input[type=checkbox]').length`)) === 1, "the to-do shows as a checkbox");
+			// Tomorrow draws the same marks as the note: the to-do as the circle, the event as the triangle instead of a dot.
+			const marks = await obs.eval(`(() => {
+				const panel = ${PANEL("day.tomorrow")};
+				const event = panel.querySelector('li.fn-mark-event');
+				return {
+					task: getComputedStyle(panel.querySelector('.task-list-item-checkbox')).maskImage.includes('circle'),
+					event: !!event && getComputedStyle(event).listStyleType === 'none' && getComputedStyle(event, '::before').maskImage.includes('path'),
+				};
+			})()`);
+			t.check(marks.task && marks.event, `Tomorrow's marks: ${json(marks)}`);
 		} finally {
 			await restore(path, content);
 		}

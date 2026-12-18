@@ -100,9 +100,18 @@
 
 .fn-day-tomorrow { margin-top: var(--size-4-4); border-top: 1px solid var(--background-modifier-border); cursor: var(--cursor); }
 /* Tomorrow is read-only: a tap anywhere opens its note, so checkboxes and links inside do not react. */
-.fn-day-tomorrow-body { color: var(--text-muted); pointer-events: none; }
+.fn-day-tomorrow-body { color: var(--text-muted); line-height: var(--line-height-normal); pointer-events: none; }
+/* Reading view lowers its checkboxes the same way, so the circle sits on the line. */
+.fn-day-tomorrow-body .task-list-item-checkbox { top: 0.2em; }
 .fn-day-tomorrow-body > :first-child { margin-top: 0; }
 .fn-day-tomorrow-body > :last-child { margin-bottom: 0; }
+/* Tomorrow's list has no bullet element to restyle, so an event or important line draws its mark in place of the list's dot. */
+.fn-day-tomorrow-body li:is(.fn-mark-event, .fn-mark-important) { position: relative; list-style: none; }
+.fn-day-tomorrow-body li:is(.fn-mark-event, .fn-mark-important)::before {
+	content: ""; position: absolute; left: -1.25em; top: calc((1lh - var(--fn-mark-size)) / 2);
+	width: var(--fn-mark-size); height: var(--fn-mark-size); background-color: var(--fn-mark-color);
+	-webkit-mask: var(--fn-mark-shape) center / contain no-repeat; mask: var(--fn-mark-shape) center / contain no-repeat;
+}
 
 /* Where today's heading goes, until the first keystroke writes it. */
 .fn-day-placeholder { padding-top: var(--p-spacing); cursor: text; }

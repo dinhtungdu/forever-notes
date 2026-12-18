@@ -90,7 +90,8 @@ export function addPanels(plugin: ForeverNotesPlugin): void {
 				body = component.addChild(new Component());
 				const section = el.createDiv({ cls: "fn-day-section fn-day-tomorrow", attr: { role: "button", tabindex: "0", "aria-label": `Open tomorrow, ${moment(date).format("dddd, MMMM D")}` } });
 				section.createDiv({ cls: "fn-day-label", text: `Tomorrow · ${moment(date).format("dddd D")}` });
-				const content = section.createDiv({ cls: "fn-day-tomorrow-body" });
+				// `markdown-rendered` is the class Obsidian's own rendered notes carry, so tasks get the marks' circle.
+				const content = section.createDiv({ cls: "fn-day-tomorrow-body markdown-rendered" });
 				if (text !== "") void MarkdownRenderer.render(plugin.app, text, content, placePath(dayOf(date)), body);
 				section.addEventListener("click", () => open(date));
 				section.addEventListener("keydown", (event) => {
