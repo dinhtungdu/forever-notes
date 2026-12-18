@@ -28,7 +28,7 @@ const DAYS_2026 = {
 	"12-06": "- Baked bread. Second try, much better",
 	"12-07": "- [x] Order the Christmas cards\n- ○ Piano lesson for Bo",
 	"12-09": "- [ ] Fix the dripping tap in the bathroom\n- Budget check: on track for the spring trip [[✱ Money]]",
-	"12-12": "- Christmas market with Bo at 10\n- Bake the ginger biscuits",
+	"12-12": "- ○ Christmas market with Bo at 10\n- [ ] Bake the ginger biscuits",
 };
 
 /** Whole notes, written as they are. */
