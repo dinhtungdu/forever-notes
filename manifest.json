@@ -1,7 +1,7 @@
 {
   "id": "forever-notes",
   "name": "Forever Notes",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "minAppVersion": "1.11.4",
   "description": "Your Forever Notes journal in Obsidian: a bar for moving between day, month, quarter and Years notes, a calendar, and a Home button.",
   "author": "Tung Du",
