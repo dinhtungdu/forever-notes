@@ -14,7 +14,7 @@ Your notes hold only your own text. The plugin draws the rest:
 - **Day notes.** A week strip with a dot for each day you wrote, open tasks from the last 30 days that you can tick in place, and tomorrow's entry below today. Earlier years start folded.
 - **Month, quarter and Years notes.** Dots for the days you wrote.
 - **Marks.** Tasks show as a circle, events as a triangle, and important lines as ✱. Commands set each mark, and you can add them to the phone's editor toolbar.
-- **A ✱ Home button.** On desktop it is in the left ribbon. On a phone it is in the ☰ menu of the bottom bar, and a setting can make it the bar's last button.
+- **A ✱ Home button.** On desktop it is in the left ribbon. On a phone it is in the ☰ menu of the bottom bar, and a setting can make it the bar's last button. Obsidian 1.16's native interface on Android has no ☰ menu: add the "Open ✱ Home" command to its bottom bar in Settings › Interface › Controls › Navigation.
 
 ## The notes it expects
 

@@ -287,6 +287,9 @@ export default async function (obs, t) {
 		t.check((await active()) === "✱ Home.md", `home: ${await active()}`);
 		const hotkeys = await obs.eval(`['previous','next','zoom-out','zoom-in','calendar','home'].map((id) => (app.hotkeyManager.getDefaultHotkeys('forever-notes:' + id) ?? []).length)`);
 		t.check(hotkeys.every((n) => n === 0), `default hotkeys: ${hotkeys}`);
+		// A phone's bottom bar can hold any command since Obsidian 1.16, and shows a question mark for one without an icon.
+		const icons = await obs.eval(`['previous','next','zoom-out','zoom-in','calendar','home'].map((id) => app.commands.findCommand('forever-notes:' + id)?.icon)`);
+		t.check(JSON.stringify(icons) === JSON.stringify(["chevron-left", "chevron-right", "zoom-out", "zoom-in", "calendar", "home"]), `command icons: ${icons}`);
 	});
 
 	await t.step(`${device}: the ✱ Home ribbon item opens ✱ Home`, async () => {
@@ -389,7 +392,22 @@ export default async function (obs, t) {
 		}
 	});
 
-	await t.step(`${device}: the setting makes ✱ Home the last button of the bottom bar`, async () => {
+	// With Android's native interface, Obsidian hides "Quick access ribbon item" and its bottom bar holds commands, so the setting
+	// points there instead of offering its button.
+	if (obs.native)
+		await t.step(`${device}: with the native interface, the setting points to the bottom bar's commands`, async () => {
+			try {
+				await obs.eval(`(async () => { app.setting.open(); app.setting.openTabById('forever-notes'); await new Promise((r) => setTimeout(r, 800)); return true; })()`);
+				const seen = await obs.eval(`(() => { const el = app.setting.activeTab.containerEl; return { text: el.textContent, buttons: el.querySelectorAll('.setting-item button').length }; })()`);
+				t.check(seen.text.includes("Settings › Interface › Controls › Navigation") && seen.text.includes("Open ✱ Home"), `the setting says: ${seen.text}`);
+				t.check(seen.buttons === 0, `the setting still has ${seen.buttons} buttons`);
+				await shot("home-setting-native");
+			} finally {
+				await obs.eval(`(() => { app.setting.close(); return true; })()`);
+			}
+		});
+
+	if (!obs.native) await t.step(`${device}: the setting makes ✱ Home the last button of the bottom bar`, async () => {
 		const config = () => obs.eval(`app.vault.getConfig(${JSON.stringify(QUICK_ITEM)}) ?? ''`);
 		const id = await obs.eval(`app.workspace.leftRibbon.items.find((i) => i.title === '✱ Home').id`);
 		await obs.eval(`(() => { app.vault.setConfig(${JSON.stringify(QUICK_ITEM)}, ''); return true; })()`);

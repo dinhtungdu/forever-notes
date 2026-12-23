@@ -35,6 +35,12 @@ class HomeSettingTab extends PluginSettingTab {
 		const { getConfig, setConfig } = app.vault;
 		containerEl.empty();
 		const setting = new Setting(containerEl).setName("✱ Home in the phone's bottom bar");
+		// Obsidian 1.16's native interface (on by default on Android) puts this class on the body. Its bottom bar holds commands,
+		// not ribbon items, and Obsidian hides the quick access setting.
+		if (document.body.hasClass("has-native-chrome")) {
+			setting.setDesc("Add the “Open ✱ Home” command to the bottom bar in Settings › Interface › Controls › Navigation.");
+			return;
+		}
 		if (id === undefined || typeof getConfig !== "function" || typeof setConfig !== "function") {
 			setting.setDesc("This version of Obsidian does not let Forever Notes set it. Pick ✱ Home by hand in Appearance › Quick access ribbon item.");
 			return;

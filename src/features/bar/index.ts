@@ -27,13 +27,17 @@ export const feature: Feature = {
 	},
 };
 
-/** No default hotkeys: Obsidian's own ⌘[ and ⌘] are back and forward. */
+/**
+ * No default hotkeys: Obsidian's own ⌘[ and ⌘] are back and forward. Each command has an icon: since Obsidian 1.16 a phone's
+ * bottom bar can hold any command, and one without an icon shows a question mark there.
+ */
 function addCommands(plugin: ForeverNotesPlugin) {
 	/** A command that goes from the open journal note to another place, and is offered only where there is one. */
-	const move = (id: string, name: string, target: (place: Place) => Place | undefined) =>
+	const move = (id: string, name: string, icon: string, target: (place: Place) => Place | undefined) =>
 		plugin.addCommand({
 			id,
 			name,
+			icon,
 			checkCallback: (checking) => {
 				const file = plugin.app.workspace.getActiveFile();
 				const place = file && plugin.journal.placeOf(file);
@@ -42,10 +46,10 @@ function addCommands(plugin: ForeverNotesPlugin) {
 				return !!to;
 			},
 		});
-	move("previous", "Go to the previous day, month or quarter", placePrevious);
-	move("next", "Go to the next day, month or quarter", placeNext);
-	move("zoom-out", "Zoom out", placeParent);
-	move("zoom-in", "Zoom in around today", (place) => childAround(place, plugin.clock.now()));
-	plugin.addCommand({ id: "calendar", name: "Open the calendar", callback: () => new CalendarModal(plugin).open() });
-	plugin.addCommand({ id: "home", name: "Open ✱ Home", callback: () => void plugin.journal.openPlace({ kind: "home" }) });
+	move("previous", "Go to the previous day, month or quarter", "chevron-left", placePrevious);
+	move("next", "Go to the next day, month or quarter", "chevron-right", placeNext);
+	move("zoom-out", "Zoom out", "zoom-out", placeParent);
+	move("zoom-in", "Zoom in around today", "zoom-in", (place) => childAround(place, plugin.clock.now()));
+	plugin.addCommand({ id: "calendar", name: "Open the calendar", icon: "calendar", callback: () => new CalendarModal(plugin).open() });
+	plugin.addCommand({ id: "home", name: "Open ✱ Home", icon: "home", callback: () => void plugin.journal.openPlace({ kind: "home" }) });
 }
