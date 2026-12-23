@@ -12,6 +12,15 @@
 .is-phone .view-header > .fn-bar .fn-bar-row { padding: 0 var(--size-2-2); }
 /* A phone has room for one step of the trail: the parent, such as December on a day. Never a cut-off part of another. */
 .is-phone .view-header > .fn-bar .fn-trail > :not(:last-child) { display: none; }
+/* On a narrow phone that step ends in an ellipsis rather than losing its first letters. */
+.is-phone .view-header > .fn-bar .fn-trail-item { flex-shrink: 1; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; line-height: 32px; }
+/* Obsidian 1.16 on Android with its Native interface (`has-native-chrome`): Android draws the header's buttons itself, flat, and
+   Obsidian takes its own buttons (`.view-actions`) out of the row. So the bar keeps clear of Android's buttons at the right
+   (`--native-header-actions-width`, set by Obsidian) and is flat too (`--raised: none` is Obsidian's switch for its raised look).
+   Android's icons are 24px and in the text color, so the bar's are too. */
+.has-native-chrome.is-android.is-phone .view-header > .fn-bar { --raised: none; --icon-size: 24px; --icon-stroke: 1.75px; --icon-color: var(--text-normal); --icon-opacity: 1; margin-inline-end: var(--native-header-actions-width, 0px); }
+.has-native-chrome.is-android.is-phone .view-header > .fn-bar .fn-bar-button { width: 40px; height: 48px; }
+.has-native-chrome.is-android.is-phone .view-header > .fn-bar .fn-trail { font-size: var(--font-ui-medium); color: var(--text-normal); }
 /* In reading view the areas sit between the sections, so they take the same width as the text. */
 .markdown-preview-sizer > .fn-area { max-width: var(--file-line-width); margin-inline: auto; width: 100%; }
 .is-readable-line-width .cm-content > .fn-area { max-width: none; }

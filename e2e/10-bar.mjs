@@ -148,8 +148,15 @@ export default async function (obs, t) {
 					buttons: [...bar.querySelectorAll('.fn-bar-button')].map((e) => [Math.round(rect(e).left), Math.round(rect(e).right), Math.round(rect(e).width), Math.round(rect(e).height)]),
 					items: [...bar.querySelectorAll('.fn-trail-item')].filter((e) => e.getClientRects().length > 0).map((e) => Math.round(rect(e).height)),
 					row: [Math.round(row.height)],
-					// On a phone: the right edge of Obsidian's left header button and the left edge of its right ones.
-					header: [bar.parentElement.querySelector('.view-header-left'), bar.parentElement.querySelector('.view-actions')].map((e) => e && Math.round(e.getBoundingClientRect()[e.matches('.view-actions') ? 'left' : 'right'])),
+					// On a phone: the right edge of Obsidian's left header button and the left edge of its right ones. With Android's
+					// native interface, Android draws the right ones over the end of the header, \`--native-header-actions-width\` wide.
+					header: (() => {
+						const left = bar.parentElement.querySelector('.view-header-left')?.getBoundingClientRect().right;
+						const actions = bar.parentElement.querySelector('.view-actions')?.getBoundingClientRect();
+						if (left === undefined || !actions) return [];
+						const native = document.body.hasClass('has-native-chrome') ? parseFloat(getComputedStyle(document.body).getPropertyValue('--native-header-actions-width')) : NaN;
+						return [Math.round(left), Math.round(Number.isNaN(native) ? actions.left : actions.right - native)];
+					})(),
 				};
 			})()`);
 			if (obs.mobile) t.check(box.header[0] <= box.view[0] && box.view[1] <= box.header[1], `${path}: the bar is not between the header's buttons: ${JSON.stringify(box)}`);
