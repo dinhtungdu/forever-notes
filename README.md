@@ -53,7 +53,7 @@ npm test
 npm run build      # writes main.js, manifest.json and styles.css to build/
 ```
 
-`npm run e2e` runs the plugin in a real headless Obsidian. It needs Obsidian, `xvfb-run` and `agent-browser`. Set `FN_E2E_MOBILE=1` to run the Android path on desktop. See `AGENTS.md` for details.
+`npm run e2e` runs the plugin in a real headless Obsidian. It needs Obsidian, `xvfb-run` and `agent-browser`. Set `FN_E2E_MOBILE=1` to run the Android path on desktop, and add `FN_E2E_NATIVE=1 FN_E2E_OBSIDIAN=1.16.2` for the layout of Obsidian 1.16's native interface on Android. See `AGENTS.md` for details.
 
 `npm run screenshots` makes the pictures above again. It starts the same headless Obsidian as `npm run e2e`, in phone mode, writes demo notes into a copy of the test vault, and saves three rows of phones to `docs/`.
 

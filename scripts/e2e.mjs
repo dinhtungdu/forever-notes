@@ -1,7 +1,9 @@
 // `npm run e2e [-- e2e/engine.mjs ...]`: builds Forever Notes, starts a headless Obsidian on a throwaway vault, and runs the
 // scenario files in e2e/ (or the ones named) against it. Env: FN_E2E_PORT (9440), FN_E2E_ROOT, FN_E2E_SHOTS,
 // FN_E2E_KEEP=1 to keep the temp dir, FN_E2E_MOBILE=1 for
-// mobile mode (emulated mobile, Android code path, any Node or Electron load by the plugin fails the scenario).
+// mobile mode (emulated mobile, Android code path, any Node or Electron load by the plugin fails the scenario),
+// FN_E2E_NATIVE=1 for mobile mode with the layout of Android's native interface (Obsidian 1.16 or later),
+// FN_E2E_OBSIDIAN=<version> to run another Obsidian than 1.15.1. See scripts/lib/obsidian.mjs.
 // A scenario file default-exports `async (obs, t) => {}`; `t.step(name, fn)` records a result and `t.check(cond, msg)` fails.
 import { readdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -29,7 +31,7 @@ const t = {
 };
 
 const obs = await startObsidian();
-console.log(`Obsidian is up on port ${obs.port}${obs.mobile ? " (mobile mode)" : ""}; root ${obs.root}`);
+console.log(`Obsidian ${obs.version} is up on port ${obs.port}${obs.native ? " (native mode)" : obs.mobile ? " (mobile mode)" : ""}; root ${obs.root}`);
 
 /**
  * Scenarios share one Obsidian, so each starts from the same state: the vault window, Settings closed, no open notes, no notices on screen,

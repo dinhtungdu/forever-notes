@@ -14,6 +14,14 @@
 // The harness records every such log in `window.__nodeLoads` (installed before the plugin loads) and `obs.nodeLoads()`
 // reads it, so a scenario run fails when the plugin touched Node or Electron. It also hides the Node globals `process`
 // and `Buffer`, which Android's WebView does not have. The page is sized 390x844, a phone screen (FN_E2E_VIEWPORT=WxH changes it).
+//
+// Native mode (`FN_E2E_NATIVE=1` or `{ native: true }`, Obsidian 1.16 or later, implies mobile): the layout of Android's
+// "Native interface", on by default since 1.16. On a phone Obsidian turns it on only when it runs in the Android app with the
+// app's `nativeChrome` plugin (`app.nativeChrome`), so `emulateMobile` never shows it. The harness sets what that code sets on
+// a phone: the body classes `is-android` and `has-native-chrome`, and `--native-header-actions-width` (48px for each button
+// Android draws at the right of the header: here ⋮ and the right sidebar). Obsidian's own CSS then lays the page out as on the
+// phone. Android draws the header's buttons itself, outside the page, so the harness draws stand-ins for them
+// (`.fn-e2e-native`) where they sit on a phone, for screenshots only. It does not draw Android's bottom bar.
 import { execFile, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -33,19 +41,24 @@ export const FIXED_NOW = "2026-12-11T12:00:00";
  * @param {number} [o.port]  DevTools port. Env FN_E2E_PORT, default 9440. Feature threads use 9441 to 9444.
  * @param {string} [o.root]  Temp root for config and vault. Env FN_E2E_ROOT, default a new temp dir.
  * @param {string} [o.shots] Where screenshots go. Env FN_E2E_SHOTS, default `<root>/shots`.
- * @param {string} [o.obsidian] Obsidian binary. Env OBSIDIAN_BIN.
+ * @param {string} [o.version] Obsidian version, run from `~/.local/opt/obsidian-<version>-arm64`. Env FN_E2E_OBSIDIAN, default 1.15.1.
+ * @param {string} [o.obsidian] Obsidian binary, instead of a version. Env OBSIDIAN_BIN.
  * @param {boolean} [o.test] Build with test hooks (`plugin.test`). Default true.
  * @param {boolean} [o.mobile] Mobile mode, see above. Env FN_E2E_MOBILE=1.
+ * @param {boolean} [o.native] Native mode, see above. Env FN_E2E_NATIVE=1.
  */
 export async function startObsidian(o = {}) {
 	const port = Number(o.port ?? process.env.FN_E2E_PORT ?? 9440);
+	const version = o.version ?? process.env.FN_E2E_OBSIDIAN ?? "1.15.1";
+	const bin = o.obsidian ?? process.env.OBSIDIAN_BIN ?? join(homedir(), `.local/opt/obsidian-${version}-arm64/obsidian`);
+	if (!existsSync(bin)) throw new Error(`No Obsidian at ${bin}. Extract Obsidian-${version}-arm64.AppImage into ~/.local/opt/obsidian-${version}-arm64, or set OBSIDIAN_BIN.`);
 	const root = resolve(o.root ?? process.env.FN_E2E_ROOT ?? mkdtempSync(join(tmpdir(), `fn-e2e-${port}-`)));
 	const shots = resolve(o.shots ?? process.env.FN_E2E_SHOTS ?? join(root, "shots"));
-	const bin = o.obsidian ?? process.env.OBSIDIAN_BIN ?? join(homedir(), ".local/opt/obsidian-1.15.1-arm64/obsidian");
 	const config = join(root, "config");
 	const vault = join(root, "vault");
 	const plugin = join(vault, ".obsidian/plugins/forever-notes");
-	const mobile = o.mobile ?? process.env.FN_E2E_MOBILE === "1";
+	const native = o.native ?? process.env.FN_E2E_NATIVE === "1";
+	const mobile = native || (o.mobile ?? process.env.FN_E2E_MOBILE === "1");
 	const session = `fn-${port}`;
 	mkdirSync(join(config, "obsidian"), { recursive: true });
 	mkdirSync(shots, { recursive: true });
@@ -149,6 +162,26 @@ export async function startObsidian(o = {}) {
 				return true;
 			})()`);
 		}
+		if (native) {
+			// Obsidian 1.16 has `app.nativeChrome` (null off the phone); earlier versions have no native interface at all.
+			const ok = await evaluate(`(() => {
+				if (!("nativeChrome" in app)) return false;
+				document.body.addClass("is-android", "has-native-chrome");
+				document.body.style.setProperty("--native-header-actions-width", "96px");
+				const icon = (paths) => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
+				const panel = (x) => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M' + x + ' 3v18"/>';
+				const dots = '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>';
+				document.head.createEl("style", { text: \`
+					.fn-e2e-native { position: fixed; z-index: 40; top: calc(var(--safe-area-inset-top) + 8px); width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; color: var(--text-normal); pointer-events: none; }
+					.is-hidden-nav .fn-e2e-native, body:has(> .modal-container, > .menu) .fn-e2e-native { display: none; }
+				\` });
+				for (const [side, at, paths] of [["left", 4, panel(9)], ["right", 52, dots], ["right", 4, panel(15)]]) {
+					document.body.createDiv({ cls: "fn-e2e-native", attr: { style: side + ": " + at + "px" } }).innerHTML = icon(paths);
+				}
+				return true;
+			})()`);
+			if (!ok) throw new Error(`Native mode needs Obsidian 1.16 or later, not ${version}`);
+		}
 		await run("node", [join(repo, "esbuild.config.mjs"), ...(o.test === false ? [] : ["--test"]), "--outdir", plugin], { cwd: repo });
 		await evaluate("app.plugins.loadManifests().then(() => true)");
 		// Restricted mode is `localStorage["enable-plugin-<vault id>"]`; setEnable(true) turns it off. No click needed.
@@ -197,7 +230,7 @@ export async function startObsidian(o = {}) {
 	const throttle = (rate) => cdp("Emulation.setCPUThrottlingRate", { rate });
 	/** Mobile mode: the Node or Electron packages the plugin asked for so far. Always empty on desktop. */
 	const nodeLoads = async () => (mobile ? await evaluate("window.__nodeLoads") : []);
-	return { port, root, vault, shots, plugin, mobile, eval: evaluate, tab, screenshot, cdp, throttle, stop, nodeLoads, log: () => log.join("") };
+	return { port, root, vault, shots, plugin, version, mobile, native, eval: evaluate, tab, screenshot, cdp, throttle, stop, nodeLoads, log: () => log.join("") };
 }
 
 export { repo };

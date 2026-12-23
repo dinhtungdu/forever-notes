@@ -10,8 +10,9 @@ The approved design: https://ampcode.com/artifacts/forever-notes-plugin-design-a
 - `npm test`: vitest unit tests in `test/`. They run in plain Node, so code under test must not import `obsidian`.
 - `npm run build`: bundle to `build/` (`main.js`, `manifest.json`, `styles.css`). `node esbuild.config.mjs --outdir <dir> [--test]`. `--test` adds `plugin.test` (see below). Never ship a `--test` build.
 - `npm run fixture`: rewrites `fixtures/vault` from `scripts/make-fixture-vault.mjs`. Commit both the script and its output. The output must not change between runs.
-- `npm run e2e [-- e2e/01-areas.mjs ...]`: builds with `--test`, starts a real headless Obsidian 1.15.1, runs the scenario files in `e2e/`.
+- `npm run e2e [-- e2e/01-areas.mjs ...]`: builds with `--test`, starts a real headless Obsidian 1.15.1, runs the scenario files in `e2e/`. `FN_E2E_OBSIDIAN=1.16.2` runs Obsidian 1.16.2 instead (below).
 - `FN_E2E_MOBILE=1 npm run e2e -- e2e/00-mobile-guard.mjs e2e/01-areas.mjs`: the same, in mobile mode (below). Always run the whole suite on desktop and in mobile mode before you hand work back.
+- `FN_E2E_NATIVE=1 FN_E2E_OBSIDIAN=1.16.2 npm run e2e`: the same, in native mode (below), the layout Android phones get since Obsidian 1.16. Run the whole suite in it too when a change touches what shows on a phone.
 - `npm run screenshots`: remakes the README pictures in `docs/` (`scripts/screenshots.mjs`). It runs the harness in mobile mode on port 9450, writes demo notes into the temp vault, and puts three phones in each picture. Run it again when a change shows on one of the screens.
 
 ## Who owns what
@@ -99,9 +100,10 @@ A feature thread that needs another case (a day with no heading, a longer day) m
 
 ## The e2e harness
 
-`scripts/lib/obsidian.mjs` exports `startObsidian()`. It makes a temp root with a copy of `fixtures/vault`, and an isolated `XDG_CONFIG_HOME`. It starts the real Obsidian 1.15.1 (`~/.local/opt/obsidian-1.15.1-arm64/obsidian`) under `xvfb-run` with `--remote-debugging-port`, builds the plugin into the vault, turns restricted mode off and enables the plugin through the API (no click), and drives the renderer with `agent-browser --cdp`. `stop()` kills only the process group it started, so always call it in `finally`.
+`scripts/lib/obsidian.mjs` exports `startObsidian()`. It makes a temp root with a copy of `fixtures/vault`, and an isolated `XDG_CONFIG_HOME`. It starts the real Obsidian 1.15.1 (`~/.local/opt/obsidian-1.15.1-arm64/obsidian`), or the version in `FN_E2E_OBSIDIAN` (`~/.local/opt/obsidian-<version>-arm64`; 1.16.2 is there too), under `xvfb-run` with `--remote-debugging-port`, builds the plugin into the vault, turns restricted mode off and enables the plugin through the API (no click), and drives the renderer with `agent-browser --cdp`. `stop()` kills only the process group it started, so always call it in `finally`.
 
-- Env: `FN_E2E_PORT` (default **9440**; the feature threads use 9441 to 9444, see the table), `FN_E2E_ROOT` (temp root), `FN_E2E_SHOTS` (screenshot dir; the default is inside the temp root and is deleted), `FN_E2E_KEEP=1` (keep the temp root), `FN_E2E_MOBILE=1` (mobile mode), `FN_E2E_VIEWPORT=WxH` (mobile page size), `OBSIDIAN_BIN`.
+- Env: `FN_E2E_PORT` (default **9440**; the feature threads use 9441 to 9444, see the table), `FN_E2E_ROOT` (temp root), `FN_E2E_SHOTS` (screenshot dir; the default is inside the temp root and is deleted), `FN_E2E_KEEP=1` (keep the temp root), `FN_E2E_MOBILE=1` (mobile mode), `FN_E2E_NATIVE=1` (native mode), `FN_E2E_VIEWPORT=WxH` (mobile page size), `FN_E2E_OBSIDIAN` (version, default 1.15.1), `OBSIDIAN_BIN` (a binary, instead of a version).
+- 1.15.1 stays the default: desktop users and phones that have not updated still run it. To add a version, extract its `Obsidian-<version>-arm64.AppImage` (`--appimage-extract`) into `~/.local/opt/obsidian-<version>-arm64`.
 - `e2e/50-perf.mjs` checks speed: it builds a vault of about 800 notes in the temp copy, slows the CPU 4x with `obs.throttle`, and fails when a number is far past what it measured (its `LIMIT`). It takes a few minutes. When a change makes something faster or slower on purpose, update `LIMIT` with the new measured value.
 - A scenario file default-exports `async (obs, t) => {}`. `obs.eval(js)` runs an expression in the renderer and returns its JSON-able result (a promise is awaited). `obs.screenshot(name)` saves a PNG. `t.step(name, fn)`, `t.check(cond, msg)` and `t.log(...)` report. Name a scenario file `NN-<feature>.mjs`.
 - `plugin = app.plugins.getPlugin("forever-notes")`. In a `--test` build `plugin.test` has `{ clock, requireNode }`. Add more only in `src/test-hooks.ts`, and only what a scenario really needs.
@@ -117,6 +119,15 @@ This runner has no Android emulator, so `FN_E2E_MOBILE=1` (or `startObsidian({ m
 Under mobile emulation, the `require` Obsidian hands to plugin code does not load Node packages. It shows a notice, calls `console.error(new Error('Attempting to load NodeJS package: "<name>"'))` and returns `null`. The harness records each name in `window.__nodeLoads`. `obs.nodeLoads()` reads it. `scripts/e2e.mjs` fails a scenario that leaves the list non-empty, and `startObsidian` fails when loading the plugin asked for one. It also sets `window.process` and `window.Buffer` to `undefined`, as on Android's WebView. `e2e/00-mobile-guard.mjs` proves the block reaches plugin code. A planted `import "node:os"` at the top of `src/main.ts` fails every mobile run.
 
 Mobile mode cannot show real WebView memory and timing, the Android file system and keyboard. A real phone is the last check.
+
+### Native mode (Android's layout since Obsidian 1.16)
+
+`emulateMobile` shows the old floating header and navbar even on 1.16, because Obsidian builds its native interface (`app.nativeChrome`) only inside the Android or iOS app, with the app's own `nativeChrome` plugin. `FN_E2E_NATIVE=1` (or `startObsidian({ native: true })`, which implies mobile mode, Obsidian 1.16 or later) sets what that code sets on a phone, and nothing else:
+
+- the body classes `is-android` (set by the Android app at start) and `has-native-chrome` (set when the native interface is on, the vault setting `mobileNativeInterface`, default true);
+- `--native-header-actions-width: 96px` on the body: 48px for each button Android draws at the right of the header, here ⋮ and the right sidebar.
+
+Obsidian's own CSS then lays the page out as on the phone. Android draws its header buttons outside the page, so the harness draws stand-ins (`.fn-e2e-native`, no pointer events) where they sit, for screenshots. It draws no bottom bar: on a phone that is Android's too, and Obsidian hides its own (`.mobile-navbar`). `obs.native` tells a scenario it runs in native mode. The internals this relies on are Obsidian's: the two class names, the CSS variable, and `"nativeChrome" in app` to tell 1.16 from earlier versions. Check them again when Obsidian changes its phone layout.
 
 ## Android rules that still apply
 
