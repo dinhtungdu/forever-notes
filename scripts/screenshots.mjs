@@ -1,7 +1,9 @@
-// `npm run screenshots`: the pictures in the README. Starts the e2e harness in mobile mode (a 390x844 phone), writes demo
-// notes into its throwaway vault, opens each screen, and puts the screens together, three phones to a row, in `docs/`.
-// The clock is on Friday 2026-12-11, as in e2e. Env: FN_E2E_PORT (default 9450), FN_E2E_KEEP=1 keeps the temp vault and
-// the single screens (in its `shots` folder).
+// `npm run screenshots`: the pictures in the README. Starts the e2e harness in native mode on Obsidian 1.16.2 (the layout
+// Android phones get since 1.16), writes demo notes into its throwaway vault, opens each screen, and puts the screens
+// together, three phones to a row, in `docs/`. The phone is the size of Tung's (412x915), with Android's screen edges.
+// The harness draws stand-ins for Android's header buttons; this script also draws one for Android's bottom bar, for the
+// pictures only. The clock is on Friday 2026-12-11, as in e2e. Env: FN_E2E_PORT (default 9450), FN_E2E_KEEP=1 keeps the
+// temp vault and the single screens (in its `shots` folder).
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repo, startObsidian } from "./lib/obsidian.mjs";
@@ -53,9 +55,10 @@ const NOTES = {
 `,
 	"Daily/12-10.md": `# Thursday 2026
 
+- ✱ Bo's school play. He was a very serious sheep
 - [x] Send the tax form
-- ○ Bo's school play. He was a very serious sheep
-- Dinner with Sam and Priya. Too much dessert
+- ○ Dinner with Sam and Priya, 7pm
+- Too much dessert, as always
 
 # Wednesday 2025
 
@@ -165,13 +168,13 @@ function demoNotes(vault) {
 
 /** The rows of the README, each saved as one picture: [file, [screen, caption] ...]. */
 const ROWS = [
-	["docs/day.png", ["today", "Today: open tasks, tomorrow"], ["writing", "Marks on the editor toolbar"], ["calendar", "The calendar"]],
+	["docs/day.png", ["today", "Today: open tasks, tomorrow"], ["marks", "An earlier day and its marks"], ["calendar", "The calendar"]],
 	["docs/periods.png", ["month", "A month: the days you wrote"], ["quarter", "A quarter: its three months"], ["years", "Years: every day of the year"]],
-	["docs/notes.png", ["plain", "Any other note: its hub"], ["menu", "✱ Home in the ☰ menu"], ["home", "Or in the bottom bar"]],
+	["docs/notes.png", ["plain", "Any other note: its hub"], ["hub", "A hub: ✱ Home"], ["home", "✱ Home: your hubs"]],
 ];
 
 const port = Number(process.env.FN_E2E_PORT ?? 9450);
-const obs = await startObsidian({ port, mobile: true });
+const obs = await startObsidian({ port, version: "1.16.2", native: true });
 console.log(`Obsidian is up on port ${port}; root ${obs.root}`);
 try {
 	const run = async (js) => {
@@ -206,20 +209,43 @@ try {
 		`body { --font-interface-theme: "Roboto"; --font-text-theme: "Roboto"; }`,
 		`::-webkit-scrollbar { display: none; }`,
 		`* { pointer-events: none !important; }`,
+		// Obsidian's phone emulation leaves room for an iPhone's notch and home bar. Tung's Android phone has a status bar of
+		// about 52pt (from where Android draws its header buttons in his screenshot) and a gesture bar of about 24pt.
+		`body.emulate-mobile { --safe-area-inset-top: 52px; --safe-area-inset-bottom: 24px; }`,
+		// A stand-in for Android's bottom bar, measured on Tung's screenshot (Obsidian 1.16.2, dark): a pill at the bottom left
+		// with the tabs button and search, and a rounded + button at the bottom right, on one line. Its colors are Obsidian's:
+		// the pill is exactly --interactive-normal, the icons --text-normal and the + button the accent color. Hidden with
+		// a modal or a menu open, like the harness's header stand-ins.
+		`.fn-shot-nav, .fn-shot-new { position: fixed; z-index: 40; display: flex; align-items: center; justify-content: center; }`,
+		`.fn-shot-nav { left: 15px; bottom: 37px; width: 104px; height: 59px; gap: 21px; border-radius: 30px; background: var(--interactive-normal); color: var(--text-normal); }`,
+		`.fn-shot-tabs { position: relative; display: flex; }`,
+		`.fn-shot-tabs > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 11px Roboto; }`,
+		`.fn-shot-new { right: 15px; bottom: 41px; width: 51px; height: 51px; border-radius: 14px; background: var(--color-accent); color: var(--text-on-accent); }`,
+		`.is-hidden-nav :is(.fn-shot-nav, .fn-shot-new), body:has(> .modal-container, > .menu) :is(.fn-shot-nav, .fn-shot-new) { display: none; }`,
 	].join("\n");
 	await run(`(async () => {
 		document.head.createEl("style", { text: ${JSON.stringify(css)} });
 		await document.fonts.load('16px Roboto');
 		await document.fonts.load('italic 16px Roboto');
+		// Material's icons, as Android draws them: tabs (a square with the number of tabs), search and add.
+		const icon = (body) => '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">' + body + '</svg>';
+		document.body.createDiv({ cls: "fn-shot-nav" }).innerHTML =
+			'<div class="fn-shot-tabs">' + icon('<rect x="3" y="3" width="18" height="18" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/>') + '<span>1</span></div>' +
+			icon('<path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"/>');
+		document.body.createDiv({ cls: "fn-shot-new" }).innerHTML = icon('<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/>');
 		return true;
 	})()`);
-	// A phone's screen has two pixels per point.
-	await obs.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+	// Tung's phone, 412x915 points. Two pixels per point keeps the pictures small.
+	const screen = { width: 412, height: 915 };
+	await obs.cdp("Emulation.setDeviceMetricsOverride", { ...screen, deviceScaleFactor: 2, mobile: true });
 
 	const shots = {};
 	const shot = async (name) => {
 		await run(`(async () => {
 			document.querySelectorAll(".notice").forEach((e) => e.remove());
+			let tabs = 0;
+			app.workspace.iterateRootLeaves(() => tabs++);
+			document.querySelector(".fn-shot-tabs > span").textContent = String(tabs);
 			await new Promise((r) => setTimeout(r, 500));
 			return true;
 		})()`);
@@ -240,29 +266,15 @@ try {
 	const theme = (name) => run(`(async () => { app.changeTheme(${JSON.stringify(name)}); await new Promise((r) => setTimeout(r, 600)); return true; })()`);
 	const tap = (js) => run(`(async () => { (${js}).click(); await new Promise((r) => setTimeout(r, 800)); return true; })()`);
 	const bar = `app.workspace.getMostRecentLeaf().view.containerEl.querySelector(".fn-bar")`;
-	const menuButton = `document.querySelector(".mobile-navbar-actions").lastElementChild.querySelector(".clickable-icon")`;
 	const closeModal = () => tap(`document.querySelector(".modal-container .modal-header-button")`);
-	const closeMenu = () => tap(`document.querySelector(".suggestion-bg")`);
 
 	await theme("moonstone");
 	await open("Daily/12-11.md");
 	await shot("today");
-	// Yesterday, writing: the four marks lead the phone's editor toolbar, as a user can set them in Settings › Toolbar.
+	// Yesterday, not being edited: Android's own editor toolbar is not drawn here, so no screen shows typing.
 	await theme("obsidian");
-	await run(`(async () => {
-		const marks = ["task", "event", "note", "important"].map((mark) => "forever-notes:mark-" + mark);
-		app.vault.setConfig("mobileToolbarCommands", [...marks, ...app.vault.getConfig("mobileToolbarCommands").filter((id) => !marks.includes(id))]);
-		return true;
-	})()`);
 	await open("Daily/12-10.md");
-	await run(`(async () => {
-		const editor = app.workspace.activeEditor.editor;
-		editor.focus();
-		editor.setCursor({ line: 4, ch: editor.getLine(4).length });
-		await new Promise((r) => setTimeout(r, 800));
-		return true;
-	})()`);
-	await shot("writing");
+	await shot("marks");
 	await theme("moonstone");
 	await open("Daily/12-11.md");
 	await tap(`${bar}.querySelector("[data-action=calendar]")`);
@@ -281,11 +293,10 @@ try {
 	await theme("moonstone");
 	await open("Kitchen shelves.md");
 	await shot("plain");
-	await tap(menuButton);
-	await shot("menu");
-	await closeMenu();
-	// The setting that makes ✱ Home the bottom bar's last button, set the way its button in the plugin's settings sets it.
-	await run(`(() => { app.vault.setConfig("mobileQuickRibbonItem", app.workspace.leftRibbon.items.find((i) => i.title === "✱ Home").id); return true; })()`);
+	await theme("obsidian");
+	await open("✱ House.md");
+	await shot("hub");
+	await theme("moonstone");
 	await open("✱ Home.md");
 	await shot("home");
 
@@ -294,7 +305,7 @@ try {
 		const url = await run(`(async () => {
 			const screens = ${JSON.stringify(screens.map(([name, caption]) => ({ data: shots[name], caption })))};
 			const scale = 0.6, bezel = 12, radius = 48, gap = 48, pad = 16, line = 46;
-			const w = 780 * scale, h = 1688 * scale, pw = w + 2 * bezel, ph = h + 2 * bezel;
+			const w = ${screen.width * 2} * scale, h = ${screen.height * 2} * scale, pw = w + 2 * bezel, ph = h + 2 * bezel;
 			const canvas = document.createElement("canvas");
 			const g = canvas.getContext("2d");
 			const font = "500 36px Roboto";

@@ -13,7 +13,7 @@ The approved design: https://ampcode.com/artifacts/forever-notes-plugin-design-a
 - `npm run e2e [-- e2e/01-areas.mjs ...]`: builds with `--test`, starts a real headless Obsidian 1.15.1, runs the scenario files in `e2e/`. `FN_E2E_OBSIDIAN=1.16.2` runs Obsidian 1.16.2 instead (below).
 - `FN_E2E_MOBILE=1 npm run e2e -- e2e/00-mobile-guard.mjs e2e/01-areas.mjs`: the same, in mobile mode (below). Always run the whole suite on desktop and in mobile mode before you hand work back.
 - `FN_E2E_NATIVE=1 FN_E2E_OBSIDIAN=1.16.2 npm run e2e`: the same, in native mode (below), the layout Android phones get since Obsidian 1.16. Run the whole suite in it too when a change touches what shows on a phone.
-- `npm run screenshots`: remakes the README pictures in `docs/` (`scripts/screenshots.mjs`). It runs the harness in mobile mode on port 9450, writes demo notes into the temp vault, and puts three phones in each picture. Run it again when a change shows on one of the screens.
+- `npm run screenshots`: remakes the README pictures in `docs/` (`scripts/screenshots.mjs`). It runs the harness in native mode on Obsidian 1.16.2 (port 9450) at the size of Tung's phone (412×915), draws a stand-in for Android's bottom bar, writes demo notes into the temp vault, and puts three phones in each picture. Run it again when a change shows on one of the screens.
 
 ## Who owns what
 
