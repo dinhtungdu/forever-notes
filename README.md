@@ -2,11 +2,13 @@
 
 An Obsidian plugin for the Forever Notes journal, the same journal the Markup app keeps. It works on desktop and on Android, and it reads and writes the same Markdown files as Markup, so you can switch apps on any day.
 
-![Today's note with its open tasks and tomorrow, an earlier day with the marks on the editor toolbar, and the calendar](docs/day.png)
+![Today's note with its open tasks and tomorrow, an earlier day in dark mode with its marks, and the calendar](docs/day.png)
 
 ![A month, a quarter and Years, each with dots for the days you wrote](docs/periods.png)
 
-![Another note with its hub in the bar, ✱ Home in the ☰ menu, and ✱ Home as the bottom bar's last button](docs/notes.png)
+![Another note with its hub in the bar, the ✱ House hub with ✱ Home in its bar, and ✱ Home with its hubs](docs/notes.png)
+
+The pictures show Obsidian 1.16 on an Android phone.
 
 Your notes hold only your own text. The plugin draws the rest:
 
@@ -55,7 +57,7 @@ npm run build      # writes main.js, manifest.json and styles.css to build/
 
 `npm run e2e` runs the plugin in a real headless Obsidian. It needs Obsidian, `xvfb-run` and `agent-browser`. Set `FN_E2E_MOBILE=1` to run the Android path on desktop, and add `FN_E2E_NATIVE=1 FN_E2E_OBSIDIAN=1.16.2` for the layout of Obsidian 1.16's native interface on Android. See `AGENTS.md` for details.
 
-`npm run screenshots` makes the pictures above again. It starts the same headless Obsidian as `npm run e2e`, in phone mode, writes demo notes into a copy of the test vault, and saves three rows of phones to `docs/`.
+`npm run screenshots` makes the pictures above again. It starts the same headless Obsidian as `npm run e2e`, on Obsidian 1.16.2 in the layout of its native interface on Android. It writes demo notes into a copy of the test vault and saves three rows of phones to `docs/`. Android draws the header buttons and the bottom bar itself, so the pictures show stand-ins for them, drawn to match a real phone.
 
 To release, set the version in `manifest.json` and `versions.json`, commit, then push a tag with exactly that version (no `v`). The release workflow builds the plugin and attaches the three files.
 
